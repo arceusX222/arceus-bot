@@ -85,11 +85,13 @@ async function saveContent(ev) {
   } catch (e) { say(authMessage(e)); }
 }
 
-async function importSeed() {
+// The seed file is NOT published on the public site (anyone could read it there):
+// the admin picks members/seed-content.json from their own computer.
+async function importSeedFile(file) {
+  if (!file) return;
   if (!confirm("Esto crea o sobrescribe el contenido inicial (mismos identificadores). ¿Continuar?")) return;
   try {
-    const r = await fetch("seed-content.json", { cache: "no-store" });
-    const items = await r.json();
+    const items = JSON.parse(await file.text());
     for (const it of items) {
       const data = { title: it.title, kind: it.kind, body: it.body, order: it.order, published: it.published === true };
       if (it.videoUrl && safeVideoUrl(it.videoUrl)) data.videoUrl = it.videoUrl;
@@ -110,7 +112,8 @@ async function main() {
   $("btn-logout2").addEventListener("click", function () { signOut(fb.auth); });
   $("form-content").addEventListener("submit", saveContent);
   $("btn-new").addEventListener("click", function () { fillForm(null, null); });
-  $("btn-seed").addEventListener("click", importSeed);
+  $("btn-seed").addEventListener("click", function () { $("seed-file").click(); });
+  $("seed-file").addEventListener("change", function (ev) { importSeedFile(ev.target.files[0]); ev.target.value = ""; });
   ["c-title", "c-kind", "c-body", "c-video"].forEach(function (id) { $(id).addEventListener("input", renderPreview); });
   onAuthStateChanged(fb.auth, async function (user) {
     if (!user) { show("view-auth"); return; }
