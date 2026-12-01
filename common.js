@@ -6,7 +6,7 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-aut
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { parseMarkdown, safeVideoUrl } from "./util.js";
 
-export const BANNER = "SIMULACIÓN con dinero ficticio · No es asesoramiento financiero · Los resultados pasados no garantizan resultados futuros";
+export const BANNER = "PAPER TRADING (operaciones simuladas) · No es asesoramiento financiero · Los resultados pasados no garantizan resultados futuros";
 
 // Returns {auth, db} or null when members/firebase-config.json is missing or still a placeholder.
 export async function initFirebase() {
