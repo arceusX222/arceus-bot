@@ -45,6 +45,9 @@ th,td{padding:6px 9px;text-align:right;white-space:nowrap;border-bottom:1px soli
 th{color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--panel)}
 th:first-child,td:first-child,th:nth-child(2),td:nth-child(2),th:nth-child(3),td:nth-child(3){text-align:left}
 ul{padding-left:20px;margin:6px 0}
+  .hrow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.members-link{background:var(--accent);color:#fff;text-decoration:none;font-weight:600;border-radius:8px;padding:8px 14px;font-size:.9rem}
+.members-link:focus-visible{outline:2px solid #fff;outline-offset:2px}
 footer{margin-top:30px;color:var(--mut);font-size:.85rem;border-top:1px solid var(--grid);padding-top:12px}
 .sr{position:absolute;left:-9999px}
 svg text{font-family:system-ui,sans-serif}
@@ -54,7 +57,7 @@ svg text{font-family:system-ui,sans-serif}
 <body>
 <div class="banner" role="note">SIMULACIÓN con dinero ficticio · No es asesoramiento financiero · Los resultados pasados no garantizan resultados futuros</div>
 <div class="wrap">
-<header><h1>ARCEUS AI TRADING — Bot en vivo</h1><p class="mut">Un bot de simulación que compra y vende ETFs con reglas fijas. Aquí puedes ver qué hace, día a día.</p></header>
+<header><div class="hrow"><h1>ARCEUS AI TRADING — Bot en vivo</h1><a class="members-link" href="miembros.html">Zona de miembros</a></div><p class="mut">Un bot de simulación que compra y vende ETFs con reglas fijas. Aquí puedes ver qué hace, día a día.</p></header>
 <main>
 <label for="amount">¿Cuánto dinero ficticio le das al bot?</label>
 <input id="amount" type="number" inputmode="decimal" min="1" max="1000000" step="1" value="18" aria-describedby="amount-note">

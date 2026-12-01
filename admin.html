@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>Administración — ARCEUS AI TRADING</title>
+<link rel="stylesheet" href="members.css">
+</head>
+<body>
+<div class="banner" role="note">SIMULACIÓN con dinero ficticio · No es asesoramiento financiero · Los resultados pasados no garantizan resultados futuros</div>
+<div class="wrap">
+<p><a href="miembros.html">← Zona de miembros</a></p>
+<h1>Administración</h1>
+<p id="msg" class="msg" role="status" aria-live="polite"></p>
+
+<section id="view-config" hidden><div class="box"><b>La zona de miembros todavía no está configurada.</b></div></section>
+
+<section id="view-auth" hidden>
+<form id="form-login">
+<label for="login-email">Correo del administrador</label>
+<input id="login-email" type="email" autocomplete="email" required>
+<label for="login-pass">Contraseña</label>
+<input id="login-pass" type="password" autocomplete="current-password" required>
+<button class="btn" type="submit">Entrar</button>
+</form>
+</section>
+
+<section id="view-denied" hidden>
+<div class="box"><b>No tienes permisos de administrador.</b><p class="mut">Esta cuenta no figura como administradora.</p>
+<button class="btn alt" type="button" id="btn-logout2">Salir</button></div>
+</section>
+
+<section id="view-admin" hidden>
+<div class="row"><span class="mut">Sesión: <span id="who"></span></span><button class="btn alt" type="button" id="btn-logout">Salir</button></div>
+
+<h2>Miembros</h2>
+<div class="tw"><table><caption class="mut" style="text-align:left;padding:6px 9px">Pulsa Activar para dar acceso al contenido.</caption>
+<thead><tr><th scope="col">Correo</th><th scope="col">Alta</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead>
+<tbody id="members-body"></tbody></table></div>
+
+<h2>Contenido</h2>
+<div class="tw"><table>
+<thead><tr><th scope="col">Orden</th><th scope="col">Tipo</th><th scope="col">Título</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+<tbody id="content-list"></tbody></table></div>
+<button class="btn alt" type="button" id="btn-seed">Importar contenido inicial</button>
+
+<h2 id="editor">Editor</h2>
+<p class="mut" id="c-id">Nuevo contenido</p>
+<form id="form-content">
+<label for="c-title">Título</label><input id="c-title" type="text" maxlength="200" required>
+<label for="c-kind">Tipo</label>
+<select id="c-kind"><option value="leccion">Lección</option><option value="reporte">Reporte</option><option value="aviso">Aviso</option></select>
+<label for="c-order">Orden (número)</label><input id="c-order" type="number" step="1" required>
+<label><input id="c-published" type="checkbox" checked> Publicado (visible para miembros activos)</label>
+<label for="c-video">Enlace de vídeo (opcional, https de YouTube o Vimeo)</label><input id="c-video" type="url" placeholder="https://www.youtube.com/watch?v=...">
+<label for="c-body">Texto (admite # títulos, **negrita**, - listas, tablas con |, [texto](https://enlace))</label>
+<textarea id="c-body"></textarea>
+<button class="btn" type="submit">Guardar</button>
+<button class="btn alt" type="button" id="btn-new">Nuevo</button>
+</form>
+<h2>Vista previa</h2>
+<div id="preview"></div>
+</section>
+</div>
+<script type="module" src="admin.js"></script>
+</body>
+</html>
