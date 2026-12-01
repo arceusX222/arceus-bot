@@ -66,7 +66,7 @@ async function loadContent() {
           try { await deleteDoc(doc(fb.db, "content", d.id)); await loadContent(); } catch (e) { say(authMessage(e)); }
         } }, "Eliminar"))));
   });
-  if (!snap.docs.length) list.appendChild(h("tr", null, h("td", { colspan: "5", class: "mut" }, "Sin contenido todavía. Usa «Importar contenido inicial».")));
+  if (!snap.docs.length) list.appendChild(h("tr", null, h("td", { colspan: "5", class: "mut" }, "Sin contenido todavía. Usa «Importar contenido (archivo .json)».")));
 }
 
 async function saveContent(ev) {
