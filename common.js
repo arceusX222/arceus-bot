@@ -82,16 +82,21 @@ export function videoLink(url) {
 export const KINDS = { leccion: "Lección", reporte: "Reporte", aviso: "Aviso" };
 
 // The daily alert is the star of the members page: big signal badge + symbol + session date, then the body.
-export function alertCard(d, wm) {
+// Design system: .glass + .tilt (fx.js tilts it with the pointer); .enter plays the entrance (CSS only, --i = stagger).
+function enterAttrs(i) { return typeof i === "number" ? { style: "--i:" + i } : {}; }
+
+export function alertCard(d, wm, i) {
   const sig = alertSignal(d) || { cls: "badge--none", label: "ALERTA" };
   const date = formatSessionDate(d.alertDate);
   const body = h("div", { class: "alert-body" });
   renderMarkdown(body, d.body || "", { skipFirstHeading: true, fingerprint: wm && wm.fp });
-  const card = h("article", { class: "alert-star no-copy " + sig.cls.replace("badge--", "alert-star--"), "aria-labelledby": "alert-title" },
-    h("div", { class: "alert-head" },
+  const price = d.price != null && d.price !== "" ? String(d.price) : "";
+  const card = h("article", Object.assign({ class: "alert-star glass tilt no-copy" + (typeof i === "number" ? " enter " : " ") + sig.cls.replace("badge--", "alert-star--"), "aria-labelledby": "alert-title" }, enterAttrs(i)),
+    h("div", { class: "alert-head z2" },
       h("span", { class: "badge badge--xl " + sig.cls }, sig.label),
-      d.symbol ? h("span", { class: "alert-symbol num" }, String(d.symbol)) : null),
-    date ? h("p", { class: "alert-date" }, "Sesión de mercado: ", h("time", { datetime: String(d.alertDate) }, date)) : null,
+      d.symbol ? h("span", { class: "alert-symbol num" }, String(d.symbol)) : null,
+      price ? h("span", { class: "alert-price num" }, price) : null),
+    date ? h("p", { class: "alert-date z1" }, "Sesión de mercado: ", h("time", { class: "num", datetime: String(d.alertDate) }, date)) : null,
     h("h2", { id: "alert-title", class: "alert-title" }, d.title || "Alerta del día"),
     body, videoLink(d.videoUrl), wm && wm.label ? watermark(wm.label) : null);
   // DETERRENT ONLY, NOT SECURITY: user-select:none (CSS .no-copy) and this handler make casual copy/paste harder, but
@@ -102,7 +107,8 @@ export function alertCard(d, wm) {
 
 // Alert card for the daily-alert doc, collapsible card for everything else.
 // wm = {label, fp} (optional): visible watermark text and invisible fingerprint hex of the signed-in member.
-export function itemCard(d, wm) { return isDailyAlert(d) ? alertCard(d, wm) : contentCard(d, wm); }
+// i (optional index): plays the staggered entrance animation (omitted in the admin preview so it does not replay per keystroke).
+export function itemCard(d, wm, i) { return isDailyAlert(d) ? alertCard(d, wm, i) : contentCard(d, wm, i); }
 
 // Visible watermark: tilted, repeated, semi-transparent text. DOM + CSS only (spans), aria-hidden, no pointer events.
 export function watermark(label) {
@@ -111,10 +117,10 @@ export function watermark(label) {
   return h("div", { class: "wm", "aria-hidden": "true" }, grid);
 }
 
-export function contentCard(d, wm) {
+export function contentCard(d, wm, i) {
   const body = h("div", { class: "body" });
   renderMarkdown(body, d.body || "");
-  return h("details", { class: "card", open: d.kind === "aviso" ? "" : false },
+  return h("details", Object.assign({ class: "card" + (typeof i === "number" ? " enter" : ""), open: d.kind === "aviso" ? "" : false }, enterAttrs(i)),
     h("summary", null, h("span", { class: "tag tag--" + (KINDS[d.kind] ? d.kind : "aviso") }, KINDS[d.kind] || "Aviso"), " ", h("b", null, d.title || "(sin título)")),
     body, videoLink(d.videoUrl), wm && wm.label ? watermark(wm.label) : null);
 }

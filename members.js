@@ -19,6 +19,10 @@ const $ = function (id) { return document.getElementById(id); };
 const msg = $("msg");
 function say(text, ok) { msg.textContent = text || ""; msg.className = "msg " + (ok ? "ok" : "err"); }
 
+// Design system micro-interactions (fx.js is optional: without it everything still works).
+function busy(btn, on) { if (btn && window.arceusFx) window.arceusFx.loading(btn, on); }
+function done(btn) { if (btn && window.arceusFx) window.arceusFx.copied(btn); }
+
 function show(which) {
   ["view-config", "view-auth", "view-area"].forEach(function (id) { $(id).hidden = id !== which; });
 }
@@ -84,10 +88,12 @@ function redeemBox(fb, user) {
     const code = normalizeCode(input.value);
     if (!code) { note.textContent = redeemMessage(400); note.className = "msg err"; return; }
     input.value = code;
-    btn.disabled = true; note.textContent = "Canjeando… (puede tardar hasta un minuto)"; note.className = "msg";
+    btn.disabled = true; busy(btn, true); note.textContent = "Canjeando… (puede tardar hasta un minuto)"; note.className = "msg";
     const res = await redeemCode(user, code);
     const status = res.status;
+    busy(btn, false);
     btn.disabled = isSuspended(status, res.body);      // suspended: nothing more to offer
+    if (status === 200) done(btn);
     note.textContent = redeemMessage(status, res.body); note.className = "msg " + (status === 200 ? "ok" : "err");
     if (status === 200) setTimeout(function () { renderArea(fb, fb.auth.currentUser); }, 800);
   });
@@ -293,7 +299,7 @@ async function renderArea(fb, user) {
     });
     if (!items.length) box.appendChild(h("p", { class: "mut" }, "Todavía no hay contenido publicado."));
     // The daily alert (order 0) is the star: shown first and big; the rest are collapsible cards below.
-    items.forEach(function (d) { box.appendChild(itemCard(d, wm)); });
+    items.forEach(function (d, i) { box.appendChild(itemCard(d, wm, Math.min(i, 8))); });
   } catch (e) {
     if (stale()) return;
     if (!admin && e && e.code === "permission-denied") {   // active member but another device took over
@@ -310,17 +316,19 @@ async function main() {
 
   $("form-login").addEventListener("submit", async function (ev) {
     ev.preventDefault(); say("");
-    try { await signInWithEmailAndPassword(fb.auth, $("login-email").value.trim(), $("login-pass").value); } catch (e) { say(authMessage(e)); }
+    const sb = ev.submitter; busy(sb, true);
+    try { await signInWithEmailAndPassword(fb.auth, $("login-email").value.trim(), $("login-pass").value); } catch (e) { say(authMessage(e)); } finally { busy(sb, false); }
   });
   $("form-register").addEventListener("submit", async function (ev) {
     ev.preventDefault(); say("");
     if ($("reg-pass").value !== $("reg-pass2").value) { say("Las contraseñas no coinciden."); return; }
+    const sb = ev.submitter; busy(sb, true);
     try {
       const cred = await createUserWithEmailAndPassword(fb.auth, $("reg-email").value.trim(), $("reg-pass").value);
       await sendEmailVerification(cred.user);
       await setDoc(doc(fb.db, "members", cred.user.uid), { email: cred.user.email, createdAt: serverTimestamp(), active: false });
       say("Cuenta creada. Te hemos enviado un correo para verificarla.", true);
-    } catch (e) { say(authMessage(e)); }
+    } catch (e) { say(authMessage(e)); } finally { busy(sb, false); }
   });
   $("btn-reset").addEventListener("click", async function () {
     const email = $("login-email").value.trim();

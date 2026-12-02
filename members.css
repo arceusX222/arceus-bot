@@ -1,12 +1,15 @@
-/* Zona de miembros y administración. Va después de design-tokens.css (copia exacta del sistema de diseño). */
-body{overflow-x:hidden}
+/* Zona de miembros y administración. Va después de design-tokens.css v2 "Obsidiana" (copia exacta del sistema de diseño). */
 .container{max-width:860px;padding-bottom:var(--sp-6)}
 .back{display:inline-flex;align-items:center;min-height:44px;margin:var(--sp-3) 0 0}
-h1{font-size:var(--fs-xl);letter-spacing:-.03em;margin:var(--sp-3) 0 var(--sp-2)}
+h1{font-size:clamp(1.6rem,1.05rem + 3.2vw,2.6rem);letter-spacing:-.045em;line-height:1.08;margin:var(--sp-3) 0 var(--sp-2);overflow-wrap:anywhere}
 h2{font-size:var(--fs-lg);margin-top:var(--sp-6)}
 .mut{color:var(--text-3);font-size:var(--fs-sm)}
 .up{color:var(--sig-buy)}.down{color:var(--sig-sell)}
-code{font-family:var(--font-mono);font-size:.9em;background:var(--bg-0);border:1px solid var(--line);padding:1px 6px;border-radius:var(--r-sm)}
+code{font-family:var(--font-mono);font-size:.9em;background:var(--bg-0);border:1px solid var(--line);padding:1px 6px;border-radius:var(--r-sm);overflow-wrap:anywhere}
+
+/* Entrada de elementos que se pintan con JS (el .reveal de fx.js solo mira lo que existe al cargar). Solo opacity + translate. */
+@keyframes enter{from{opacity:0;translate:0 14px}}
+.enter{animation:enter var(--dur-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*70ms)}
 
 /* Formularios: el sistema pone margen debajo de label y encima de input; aquí van juntos y separados del siguiente campo */
 label{margin:var(--sp-4) 0 0}
@@ -15,53 +18,69 @@ label.check{display:flex;align-items:center;gap:var(--sp-3);min-height:44px;colo
 input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--accent);flex:none}
 input[type=number].input,input[type=url].input{margin-top:var(--sp-2)}
 textarea{min-height:220px;font-family:var(--font-mono);font-size:var(--fs-sm)}
-form.card{display:block}
+form.card{display:block;padding:var(--sp-5)}
 form .btn{margin-top:var(--sp-4);margin-right:var(--sp-2)}
 .btn--danger{background:transparent;color:var(--danger);border-color:var(--danger)}
-.btn--danger:hover{background:var(--sig-sell-bg);color:var(--danger)}
+.btn--danger:hover{background:var(--sig-sell-bg);color:var(--danger);border-color:var(--danger)}
 .btn--sm{min-height:44px;padding:.5rem 1rem;margin:0;font-size:var(--fs-sm)}
 .btn:focus-visible,a.btn:focus-visible{outline-offset:3px}
 
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2);margin:var(--sp-4) 0}
-.tab{min-height:48px;padding:.6rem 1rem;font:600 var(--fs-base)/1.2 var(--font-body);color:var(--text-2);background:var(--bg-2);border:1px solid var(--line);border-radius:var(--r-md);cursor:pointer}
+/* Pestañas Entrar / Crear cuenta: control segmentado de vidrio */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2);margin:var(--sp-5) 0 var(--sp-4)}
+.tab{min-height:48px;padding:.6rem 1rem;font:600 var(--fs-base)/1.2 var(--font-body);color:var(--text-2);background:var(--glass-bg);border:1px solid var(--line);border-radius:var(--r-md);cursor:pointer;transition:border-color var(--dur-base) var(--ease),background var(--dur-base) var(--ease),box-shadow var(--dur-base) var(--ease),color var(--dur-base) var(--ease)}
 .tab:hover{border-color:var(--line-strong);color:var(--text)}
-.tab[aria-pressed=true]{color:var(--text);border-color:var(--accent);background:var(--accent-soft)}
+.tab[aria-pressed=true]{color:var(--text);border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 28px rgba(154,140,255,.2)}
 
-.box{border:1px solid var(--line);background:var(--bg-2);border-radius:var(--r-md);padding:var(--sp-4);margin:var(--sp-4) 0}
+/* Paneles de aviso (sin desenfoque: solo hay blur en las tarjetas principales) */
+.box{border:1px solid var(--line);background:linear-gradient(160deg,var(--glass-bg-hi),var(--glass-bg) 55%);border-radius:var(--r-lg);padding:var(--sp-5);margin:var(--sp-4) 0;box-shadow:var(--shadow-1),inset 0 1px 0 rgba(255,255,255,.06)}
 .box p:last-child{margin-bottom:0}
 .msg{min-height:1.4em;margin:var(--sp-3) 0;font-weight:600;font-size:var(--fs-sm)}
 .msg.ok{color:var(--accent-hover)}.msg.err{color:var(--danger)}
 .row{display:flex;gap:var(--sp-3);flex-wrap:wrap;align-items:center;justify-content:space-between;margin:var(--sp-3) 0}
 .row .mut{overflow-wrap:anywhere}
 
-/* Tarjetas de contenido (lecciones, reportes, avisos) */
-details.card{position:relative;overflow:hidden;padding:var(--sp-4);margin:var(--sp-3) 0}
-details.card summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);min-height:44px;font-family:var(--font-display);font-size:var(--fs-md)}
+/* Tarjetas de contenido (lecciones, reportes, avisos): vidrio plegable */
+details.card{padding:var(--sp-4);margin:var(--sp-3) 0}
+details.card summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);min-height:44px;font-family:var(--font-display);font-size:var(--fs-md);list-style:none}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary::after{content:"";width:.55rem;height:.55rem;margin-left:auto;border:solid var(--text-2);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform var(--dur-base) var(--ease-out);flex:none}
+details.card[open]>summary::after{transform:rotate(225deg)}
 details.card .body{margin-top:var(--sp-3);border-top:1px solid var(--line);padding-top:var(--sp-3)}
 .tag{display:inline-flex;align-items:center;padding:.15rem .6rem;border-radius:var(--r-pill);border:1px solid var(--line-strong);color:var(--text-2);font:600 var(--fs-xs)/1.4 var(--font-body)}
 .tag--aviso{border-color:var(--accent);color:var(--accent)}
 .body li,.alert-body li{color:var(--text-2);margin-bottom:var(--sp-1)}
 .body h3,.body h4,.body h5,.alert-body h3,.alert-body h4,.alert-body h5{margin-top:var(--sp-5)}
 
-/* ALERTA DEL DÍA: la protagonista */
-.alert-star{position:relative;margin:var(--sp-4) 0 var(--sp-5);padding:var(--sp-5) var(--sp-4);border-radius:var(--r-lg);border:1px solid var(--line-strong);background:linear-gradient(180deg,var(--bg-3),var(--bg-2));box-shadow:var(--shadow-2);overflow:hidden}
-.alert-star::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--sig-none)}
-.alert-star--buy{border-color:var(--sig-buy);box-shadow:var(--shadow-2),var(--glow-buy)}.alert-star--buy::before{background:var(--sig-buy)}
-.alert-star--sell{border-color:var(--sig-sell);box-shadow:var(--shadow-2),var(--glow-sell)}.alert-star--sell::before{background:var(--sig-sell)}
-.alert-star--hold{border-color:var(--sig-hold)}.alert-star--hold::before{background:var(--sig-hold)}
-.alert-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-4)}
-.badge--xl{font-size:var(--fs-lg);font-weight:600;padding:.55rem 1.25rem;gap:var(--sp-3);letter-spacing:.04em}
+/* ALERTA DEL DÍA: la protagonista. Vidrio inclinable con el color de la señal como luz propia (--sig, --sig-glow) */
+.alert-star{--sig:var(--sig-none);--sig-bg:var(--sig-none-bg);--sig-glow:rgba(154,166,189,.28);
+  margin:var(--sp-5) 0 var(--sp-6);padding:var(--sp-5) var(--sp-4);
+  background:radial-gradient(120% 90% at 0% 0%,var(--sig-bg),transparent 62%),linear-gradient(160deg,var(--glass-bg-hi),var(--glass-bg) 55%);
+  box-shadow:var(--shadow-2),0 0 80px -16px var(--sig-glow),inset 0 1px 0 rgba(255,255,255,.1)}
+.alert-star::before{background:linear-gradient(150deg,var(--sig),var(--glass-edge-lo) 38%,var(--glass-edge-lo) 62%,var(--sig))}
+.alert-star--buy{--sig:var(--sig-buy);--sig-bg:var(--sig-buy-bg);--sig-glow:rgba(78,227,164,.4)}
+.alert-star--sell{--sig:var(--sig-sell);--sig-bg:var(--sig-sell-bg);--sig-glow:rgba(255,125,134,.4)}
+.alert-star--hold{--sig:var(--sig-hold);--sig-bg:var(--sig-hold-bg);--sig-glow:rgba(244,191,91,.34)}
+.alert-star:hover{box-shadow:var(--shadow-2),0 0 110px -10px var(--sig-glow),inset 0 1px 0 rgba(255,255,255,.14)}
+.alert-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-5)}
+.badge--xl{position:relative;font-size:var(--fs-lg);font-weight:600;padding:.6rem 1.3rem;gap:var(--sp-3);letter-spacing:.05em;
+  box-shadow:0 0 34px -4px var(--sig-glow),inset 0 0 20px var(--sig-bg);text-shadow:0 0 18px var(--sig-glow)}
 .badge--xl::before{width:12px;height:12px}
-.alert-symbol{font-size:var(--fs-2xl);font-weight:600;line-height:var(--lh-tight);letter-spacing:-.02em;color:var(--text)}
-.alert-date{margin:var(--sp-3) 0 0;font-size:var(--fs-base);color:var(--text-2)}
-.alert-title{font-size:var(--fs-md);font-weight:600;color:var(--text-2);margin:var(--sp-3) 0 var(--sp-4);letter-spacing:0}
+.badge--xl::after{content:"";position:absolute;inset:-1px;border-radius:inherit;border:1px solid currentColor;pointer-events:none;animation:ring 3.2s var(--ease-out) infinite}
+@keyframes ring{0%{opacity:.7;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.28,1.5)}}
+.alert-symbol{font-size:clamp(2.6rem,12vw,4.8rem);font-weight:600;line-height:1;letter-spacing:-.05em;color:var(--text);text-shadow:0 0 40px var(--sig-glow)}
+.alert-price{font-size:var(--fs-xl);font-weight:500;color:var(--text-2)}
+.alert-date{display:inline-block;margin:var(--sp-4) 0 0;padding:.35rem .8rem;border:1px solid var(--line);border-radius:var(--r-md);background:rgba(0,0,0,.3);font-size:var(--fs-sm);color:var(--text-2)}
+.alert-date time{color:var(--text);font-size:var(--fs-xs)}
+.alert-title{font-size:var(--fs-md);font-weight:600;color:var(--text-2);margin:var(--sp-4) 0 var(--sp-4);letter-spacing:-.02em}
 .alert-body{border-top:1px solid var(--line);padding-top:var(--sp-4)}
 @media(min-width:640px){.alert-star{padding:var(--sp-6)}.badge--xl{font-size:var(--fs-xl)}}
 
 /* Tablas */
-.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-md);margin:var(--sp-3) 0;background:var(--bg-2)}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-md);margin:var(--sp-3) 0;background:rgba(5,6,10,.6)}
 table{border-collapse:collapse;width:100%;font-size:var(--fs-sm)}
 th,td{padding:var(--sp-2) var(--sp-3);text-align:left;border-bottom:1px solid var(--line)}
+tbody tr{transition:background var(--dur-base) var(--ease)}
+tbody tr:hover{background:rgba(154,140,255,.07)}
 tbody tr:last-child td{border-bottom:0}
 th{color:var(--text-3);font-size:var(--fs-xs);font-weight:600;background:var(--bg-3)}
 caption{color:var(--text-3);text-align:left;padding:var(--sp-2) var(--sp-3)}
@@ -75,8 +94,10 @@ footer.legal,.legal{color:var(--text-3);font-size:var(--fs-xs);font-weight:400;m
 .box form .btn{margin-top:var(--sp-4)}
 #btn-seed{margin-top:var(--sp-3)}
 
-/* Anti-sharing deterrents (not security): tilted semi-transparent watermark; alert card not selectable. */
-.wm{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;user-select:none;-webkit-user-select:none}
+/* Anti-sharing deterrents (not security): tilted semi-transparent watermark; alert card not selectable.
+   .wm vive DENTRO del vidrio (que crea su propio contexto de apilado con isolation) y con z-index:2 queda por encima de
+   todo el contenido, del brillo del puntero y de la inclinación; sin overflow en la tarjeta, el recorte lo hace el propio .wm. */
+.wm{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:2;user-select:none;-webkit-user-select:none}
 .wm-grid{position:absolute;left:-40%;top:-40%;width:180%;height:180%;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around;gap:var(--sp-5) var(--sp-6);transform:rotate(-25deg)}
-.wm-grid span{font-size:var(--fs-sm);white-space:nowrap;color:currentColor;opacity:.09}
+.wm-grid span{font-size:var(--fs-sm);white-space:nowrap;color:currentColor;opacity:.1}
 .no-copy,.no-copy *{user-select:none;-webkit-user-select:none}
