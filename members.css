@@ -56,7 +56,6 @@ details.card .body{margin-top:var(--sp-3);border-top:1px solid var(--line);paddi
   margin:var(--sp-5) 0 var(--sp-6);padding:var(--sp-5) var(--sp-4);
   background:radial-gradient(120% 90% at 0% 0%,var(--sig-bg),transparent 62%),linear-gradient(160deg,var(--glass-bg-hi),var(--glass-bg) 55%);
   box-shadow:var(--shadow-2),0 0 80px -16px var(--sig-glow),inset 0 1px 0 rgba(255,255,255,.1)}
-.alert-star::before{background:linear-gradient(150deg,var(--sig),var(--glass-edge-lo) 38%,var(--glass-edge-lo) 62%,var(--sig))}
 .alert-star--buy{--sig:var(--sig-buy);--sig-bg:var(--sig-buy-bg);--sig-glow:rgba(78,227,164,.4)}
 .alert-star--sell{--sig:var(--sig-sell);--sig-bg:var(--sig-sell-bg);--sig-glow:rgba(255,125,134,.4)}
 .alert-star--hold{--sig:var(--sig-hold);--sig-bg:var(--sig-hold-bg);--sig-glow:rgba(244,191,91,.34)}

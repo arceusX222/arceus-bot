@@ -201,6 +201,25 @@ a:hover { color: var(--accent-hover); }
 .tilt > .z1 { transform: translateZ(18px); }
 .tilt > .z2 { transform: translateZ(36px); }
 
+/* Vidrio + 3D: backdrop-filter e isolation aplanan preserve-3d. En .tilt el vidrio (fondo, ruido, blur)
+   y el foco de luz pasan al ::after, detrás del contenido; la tarjeta conserva el parallax de .z1/.z2.
+   (El transform de .tilt ya crea contexto de apilamiento, así que z-index:-1 queda dentro de la tarjeta.) */
+@property --spot { syntax: "<number>"; inherits: false; initial-value: 0; }
+.tilt.glass, .tilt.card {
+  isolation: auto; background: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.tilt.glass::after, .tilt.card::after {
+  opacity: 1; z-index: -2; transform: translateZ(0);
+  background:
+    radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgb(154 140 255 / calc(.2 * var(--spot))), transparent 65%),
+    var(--noise), linear-gradient(160deg, var(--glass-bg-hi), var(--glass-bg) 55%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  transition: --spot var(--dur-slow) var(--ease);
+}
+.tilt.glass:hover::after, .tilt.card:hover::after { --spot: 1; }
+
 /* Botones */
 .btn {
   position: relative; overflow: hidden; isolation: isolate;
@@ -259,7 +278,7 @@ a:hover { color: var(--accent-hover); }
 
 /* Formularios */
 label { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); margin-bottom: var(--sp-4); }
-.input, input[type="text"], input[type="email"], input[type="password"], textarea, select {
+.input, input:not([type]), input[type="text"], input[type="email"], input[type="password"], textarea, select {
   display: block; width: 100%; min-height: 48px; margin-top: var(--sp-2);
   padding: .7rem .9rem; font: 400 var(--fs-base)/1.4 var(--font-body);
   color: var(--text); background: rgba(255, 255, 255, .03);
@@ -281,18 +300,22 @@ label { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--
 /* Rendimiento: sin soporte de blur, o móvil pequeño / transparencia reducida */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass, .card, .btn { background: var(--noise), linear-gradient(160deg, #161a27, #0b0d14); }
+  .tilt.glass, .tilt.card { background: none; }
+  .tilt.glass::after, .tilt.card::after { background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgb(154 140 255 / calc(.2 * var(--spot))), transparent 65%), var(--noise), linear-gradient(160deg, #161a27, #0b0d14); }
 }
 @media (max-width: 480px) {
   :root { --glass-blur: 8px; --glass-sat: 120%; --dur-ambient: 40s; }
   .glass, .card { background: linear-gradient(160deg, var(--glass-bg-hi), var(--glass-bg) 55%); }
   .ambient::after, .glass::after, .card::after { display: none; }
+  .tilt.glass, .tilt.card { background: linear-gradient(160deg, var(--glass-bg-hi), var(--glass-bg) 55%); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); }
   .ambient::before { filter: none; }
   .tilt > .z1, .tilt > .z2 { transform: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   :root { --glass-blur: 0px; --glass-sat: 100%; }
-  .glass, .card, .btn { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(160deg, #181c2a, #0c0e16); }
+  .glass, .card, .btn, .tilt.glass, .tilt.card { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(160deg, #181c2a, #0c0e16); }
   .ambient::after { display: none; }
+  .tilt.glass::after, .tilt.card::after { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(160deg, #181c2a, #0c0e16); }
 }
 
 /* Movimiento reducido: sin inclinación, sin luz animada, sin transiciones */
