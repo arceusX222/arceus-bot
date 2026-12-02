@@ -30,3 +30,4 @@ th{color:var(--mut)}
 code{background:#0e121c;padding:1px 5px;border-radius:4px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 @media (max-width:480px){h1{font-size:1.2rem}.banner{font-size:.74rem;padding:6px 10px}}
+.legal{color:var(--mut,#8a90a2);font-size:.75rem;font-weight:400;margin:28px 0 12px;opacity:.85}
