@@ -5,7 +5,7 @@ import {
   doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, collection, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { initFirebase, h, clear, contentCard, authMessage } from "./common.js";
-import { safeVideoUrl } from "./util.js";
+import { safeVideoUrl, decodeFingerprint, memberFingerprint } from "./util.js";
 
 const $ = function (id) { return document.getElementById(id); };
 function say(text, ok) { const m = $("msg"); m.textContent = text || ""; m.className = "msg " + (ok ? "ok" : "err"); }
@@ -14,12 +14,14 @@ function fmtDate(ts) { try { return ts && ts.toDate ? ts.toDate().toLocaleString
 
 let fb = null;
 let editingId = null;
+let memberRows = [];   // members already loaded in the list (used by the leak decoder)
 
 async function loadMembers() {
   const body = $("members-body");
   clear(body);
   const snap = await getDocs(collection(fb.db, "members"));
   const rows = snap.docs.map(function (d) { return { id: d.id, ...d.data() }; });
+  memberRows = rows;
   rows.sort(function (a, b) { return (b.createdAt ? b.createdAt.seconds : 0) - (a.createdAt ? a.createdAt.seconds : 0); });
   rows.forEach(function (m) {
     body.appendChild(h("tr", null,
@@ -101,6 +103,21 @@ async function importSeedFile(file) {
   } catch (e) { say(authMessage(e)); }
 }
 
+// Leak decoder: reads the invisible zero-width fingerprint and compares it with SHA-256(uid)[0..32 bits] of every loaded member.
+async function findLeak() {
+  const out = $("fp-result");
+  const hex = decodeFingerprint($("fp-text").value);
+  if (!hex) { out.textContent = "No se encontró ninguna huella en ese texto."; out.className = "msg err"; return; }
+  let found = null;
+  try {
+    for (const m of memberRows) {
+      if (await memberFingerprint(m.id, globalThis.crypto) === hex) { found = m; break; }
+    }
+  } catch (e) { out.textContent = "Este navegador no puede calcular la huella (usa https)."; out.className = "msg err"; return; }
+  out.textContent = found ? "Huella " + hex + ": " + (found.email || found.id) : "Huella " + hex + ": no encontrado.";
+  out.className = "msg " + (found ? "ok" : "err");
+}
+
 async function main() {
   fb = await initFirebase();
   if (!fb) { show("view-config"); return; }
@@ -110,6 +127,7 @@ async function main() {
   });
   $("btn-logout").addEventListener("click", function () { signOut(fb.auth); });
   $("btn-logout2").addEventListener("click", function () { signOut(fb.auth); });
+  $("btn-fp").addEventListener("click", findLeak);
   $("form-content").addEventListener("submit", saveContent);
   $("btn-new").addEventListener("click", function () { fillForm(null, null); });
   $("btn-seed").addEventListener("click", function () { $("seed-file").click(); });

@@ -4,7 +4,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { parseMarkdown, safeVideoUrl, alertSignal, isDailyAlert, formatSessionDate } from "./util.js";
+import { parseMarkdown, safeVideoUrl, alertSignal, isDailyAlert, formatSessionDate, embedFingerprint } from "./util.js";
 
 export const BANNER = "No es asesoramiento financiero. Los resultados pasados no garantizan resultados futuros.";
 
@@ -51,12 +51,20 @@ function inlines(parts) {
 // opts.skipFirstHeading: drop a leading "# ..." (the alert card already shows it as the big badge).
 export function renderMarkdown(container, text, opts) {
   const blocks = parseMarkdown(text);
+  let fpLeft = opts && opts.fingerprint ? 8 : 0;   // invisible zero-width id after the first word of up to 8 paragraphs/items
+  const mark = function (parts) {
+    if (fpLeft > 0 && parts.length && parts[0].t === "text") {
+      fpLeft--;
+      return [{ t: "text", v: embedFingerprint(parts[0].v, opts.fingerprint) }].concat(parts.slice(1));
+    }
+    return parts;
+  };
   if (opts && opts.skipFirstHeading && blocks.length && blocks[0].type === "h") blocks.shift();
   blocks.forEach(function (b) {
     if (b.type === "h") container.appendChild(h("h" + (b.level + 2), null, ...inlines(b.inlines)));
-    else if (b.type === "p") container.appendChild(h("p", null, ...inlines(b.inlines)));
+    else if (b.type === "p") container.appendChild(h("p", null, ...inlines(mark(b.inlines))));
     else if (b.type === "ul" || b.type === "ol") {
-      container.appendChild(h(b.type, null, ...b.items.map(function (it) { return h("li", null, ...inlines(it)); })));
+      container.appendChild(h(b.type, null, ...b.items.map(function (it) { return h("li", null, ...inlines(mark(it))); })));
     } else if (b.type === "table") {
       const rows = b.rows.map(function (r, i) {
         return h("tr", null, ...r.map(function (c) { return h(i === 0 ? "th" : "td", null, ...inlines(c)); }));
@@ -74,29 +82,41 @@ export function videoLink(url) {
 export const KINDS = { leccion: "Lección", reporte: "Reporte", aviso: "Aviso" };
 
 // The daily alert is the star of the members page: big signal badge + symbol + session date, then the body.
-export function alertCard(d) {
+export function alertCard(d, wm) {
   const sig = alertSignal(d) || { cls: "badge--none", label: "ALERTA" };
   const date = formatSessionDate(d.alertDate);
   const body = h("div", { class: "alert-body" });
-  renderMarkdown(body, d.body || "", { skipFirstHeading: true });
-  return h("article", { class: "alert-star " + sig.cls.replace("badge--", "alert-star--"), "aria-labelledby": "alert-title" },
+  renderMarkdown(body, d.body || "", { skipFirstHeading: true, fingerprint: wm && wm.fp });
+  const card = h("article", { class: "alert-star no-copy " + sig.cls.replace("badge--", "alert-star--"), "aria-labelledby": "alert-title" },
     h("div", { class: "alert-head" },
       h("span", { class: "badge badge--xl " + sig.cls }, sig.label),
       d.symbol ? h("span", { class: "alert-symbol num" }, String(d.symbol)) : null),
     date ? h("p", { class: "alert-date" }, "Sesión de mercado: ", h("time", { datetime: String(d.alertDate) }, date)) : null,
     h("h2", { id: "alert-title", class: "alert-title" }, d.title || "Alerta del día"),
-    body, videoLink(d.videoUrl));
+    body, videoLink(d.videoUrl), wm && wm.label ? watermark(wm.label) : null);
+  // DETERRENT ONLY, NOT SECURITY: user-select:none (CSS .no-copy) and this handler make casual copy/paste harder, but
+  // anyone can still screenshot or retype. The watermark + fingerprint are what identify a leak.
+  card.addEventListener("copy", function (ev) { ev.preventDefault(); });
+  return card;
 }
 
 // Alert card for the daily-alert doc, collapsible card for everything else.
-export function itemCard(d) { return isDailyAlert(d) ? alertCard(d) : contentCard(d); }
+// wm = {label, fp} (optional): visible watermark text and invisible fingerprint hex of the signed-in member.
+export function itemCard(d, wm) { return isDailyAlert(d) ? alertCard(d, wm) : contentCard(d, wm); }
 
-export function contentCard(d) {
+// Visible watermark: tilted, repeated, semi-transparent text. DOM + CSS only (spans), aria-hidden, no pointer events.
+export function watermark(label) {
+  const grid = h("div", { class: "wm-grid" });
+  for (let i = 0; i < 48; i++) grid.appendChild(h("span", null, label));
+  return h("div", { class: "wm", "aria-hidden": "true" }, grid);
+}
+
+export function contentCard(d, wm) {
   const body = h("div", { class: "body" });
   renderMarkdown(body, d.body || "");
   return h("details", { class: "card", open: d.kind === "aviso" ? "" : false },
     h("summary", null, h("span", { class: "tag tag--" + (KINDS[d.kind] ? d.kind : "aviso") }, KINDS[d.kind] || "Aviso"), " ", h("b", null, d.title || "(sin título)")),
-    body, videoLink(d.videoUrl));
+    body, videoLink(d.videoUrl), wm && wm.label ? watermark(wm.label) : null);
 }
 
 export function authMessage(e) {

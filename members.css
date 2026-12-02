@@ -35,7 +35,7 @@ form .btn{margin-top:var(--sp-4);margin-right:var(--sp-2)}
 .row .mut{overflow-wrap:anywhere}
 
 /* Tarjetas de contenido (lecciones, reportes, avisos) */
-details.card{padding:var(--sp-4);margin:var(--sp-3) 0}
+details.card{position:relative;overflow:hidden;padding:var(--sp-4);margin:var(--sp-3) 0}
 details.card summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);min-height:44px;font-family:var(--font-display);font-size:var(--fs-md)}
 details.card .body{margin-top:var(--sp-3);border-top:1px solid var(--line);padding-top:var(--sp-3)}
 .tag{display:inline-flex;align-items:center;padding:.15rem .6rem;border-radius:var(--r-pill);border:1px solid var(--line-strong);color:var(--text-2);font:600 var(--fs-xs)/1.4 var(--font-body)}
@@ -74,3 +74,9 @@ footer.legal,.legal{color:var(--text-3);font-size:var(--fs-xs);font-weight:400;m
 .box .btn{margin:var(--sp-2) var(--sp-2) 0 0}
 .box form .btn{margin-top:var(--sp-4)}
 #btn-seed{margin-top:var(--sp-3)}
+
+/* Anti-sharing deterrents (not security): tilted semi-transparent watermark; alert card not selectable. */
+.wm{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;user-select:none;-webkit-user-select:none}
+.wm-grid{position:absolute;left:-40%;top:-40%;width:180%;height:180%;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around;gap:var(--sp-5) var(--sp-6);transform:rotate(-25deg)}
+.wm-grid span{font-size:var(--fs-sm);white-space:nowrap;color:currentColor;opacity:.09}
+.no-copy,.no-copy *{user-select:none;-webkit-user-select:none}

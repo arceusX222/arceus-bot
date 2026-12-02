@@ -83,7 +83,8 @@ export function normalizeCode(text) {
 }
 
 // Spanish message for each answer of POST /api/members/redeem.
-export function redeemMessage(status) {
+export function redeemMessage(status, body) {
+  if (isSuspended(status, body)) return body.error.trim();
   switch (status) {
     case 200: return "Código canjeado: tu acceso está activado.";
     case 400: return "El código no tiene el formato correcto (ARCX-XXXX-XXXX-XXXX-XXXX).";
@@ -131,4 +132,128 @@ export function formatSessionDate(iso) {
   const dt = new Date(Date.UTC(y, mo - 1, d));
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
   return DIAS[dt.getUTCDay()] + " " + d + " de " + MESES[mo - 1] + " de " + y;
+}
+
+// ---- One device per member -------------------------------------------------------------------
+// The deviceId is a random, non-secret identifier of this browser. The real enforcement is server side
+// (store binds it, firestore.rules compare the `device` token claim with members/{uid}.activeDeviceId).
+const B64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+export function isValidDeviceId(id) {
+  return typeof id === "string" && id.length >= 22 && id.length <= 64 && /^[A-Za-z0-9_-]+$/.test(id);
+}
+
+// 24 random bytes -> 32 base64url characters (no padding). `cryptoObj` = globalThis.crypto (injectable for tests).
+export function generateDeviceId(cryptoObj) {
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== "function") throw new Error("crypto no disponible");
+  const bytes = cryptoObj.getRandomValues(new Uint8Array(24));
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    out += B64URL[(n >> 18) & 63] + B64URL[(n >> 12) & 63] + B64URL[(n >> 6) & 63] + B64URL[n & 63];
+  }
+  return out;
+}
+
+// Reads the stored id (if valid) or creates + stores a new one. Storage may throw or be null: then the id lives
+// only as long as the caller keeps the returned value (the caller caches it in memory).
+export const DEVICE_KEY = "arceus_device_id";
+export function loadOrCreateDeviceId(storage, cryptoObj) {
+  try {
+    const cur = storage ? storage.getItem(DEVICE_KEY) : null;
+    if (isValidDeviceId(cur)) return cur;
+  } catch (e) { /* storage blocked */ }
+  const id = generateDeviceId(cryptoObj);
+  try { if (storage) storage.setItem(DEVICE_KEY, id); } catch (e) { /* keep in memory */ }
+  return id;
+}
+
+// Spanish message for the error answers of POST /api/members/device/bind and /confirm.
+// status 0 = no answer (asleep, offline, timeout). body = parsed JSON ({error, attemptsLeft}) or null.
+// Suspended account (server answers 403 {error:"Cuenta suspendida. Contacta soporte."}): show exactly that, offer nothing else.
+export function isSuspended(status, body) {
+  return status === 403 && !!body && typeof body.error === "string" && /suspendid/i.test(body.error);
+}
+export const SUSPENDED_MESSAGE = "Cuenta suspendida. Contacta soporte.";
+
+export function deviceErrorMessage(status, body) {
+  const err = body && typeof body.error === "string" ? body.error.trim() : "";
+  if (isSuspended(status, body)) return err;
+  const specific = err && err.length <= 120 ? err : "";     // server text when present and short (e.g. "Espera un minuto antes de pedir otro código")
+  switch (status) {
+    case 400: return "No se pudo procesar la solicitud. Recarga la página e inténtalo de nuevo.";
+    case 401: return "Tu sesión ha caducado. Sal y vuelve a entrar, y prueba otra vez.";
+    case 403: return "Primero verifica tu correo (revisa tu bandeja de entrada) y vuelve a intentarlo.";
+    case 404: return "No hay ningún código pendiente. Pide uno nuevo.";
+    case 410: return "El código ha caducado. Pide uno nuevo.";
+    case 422: {
+      const n = body && Number.isInteger(body.attemptsLeft) ? body.attemptsLeft : null;
+      return "Código incorrecto." + (n === null ? "" : n === 1 ? " Te queda 1 intento." : " Te quedan " + n + " intentos.");
+    }
+    case 429:
+      return /dispositivo|cambi/i.test(err)
+        ? "Has cambiado de dispositivo demasiadas veces; contacta con soporte."
+        : specific || "Demasiados intentos. Espera unos minutos y vuelve a probarlo.";
+    case 503: return specific || "El servicio no está disponible ahora mismo. Prueba más tarde.";
+    default: return "No se pudo conectar con el servicio ahora mismo. Prueba en unos minutos.";
+  }
+}
+
+// ---- Anti-sharing (deterrents, NOT security: a determined person can always retype or screenshot) ----------------
+// "ana.lopez@gmail.com" -> "a***z@gmail.com"; anything that is not an email -> "***".
+export function maskEmail(email) {
+  const s = String(email == null ? "" : email).trim();
+  const at = s.lastIndexOf("@");
+  if (at < 1 || at === s.length - 1) return "***";
+  const local = s.slice(0, at), domain = s.slice(at + 1);
+  return (local.length <= 2 ? local[0] : local[0] + "***" + local[local.length - 1]) + (local.length <= 2 ? "***" : "") + "@" + domain;
+}
+
+const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+// Date -> "02 dic"
+export function formatShortDate(date) {
+  const d = date instanceof Date && !isNaN(date) ? date : new Date();
+  return String(d.getDate()).padStart(2, "0") + " " + MESES_CORTOS[d.getMonth()];
+}
+
+export function watermarkLabel(email, date) { return maskEmail(email) + " · " + formatShortDate(date); }
+
+// Invisible fingerprint: hex -> zero-width characters. U+200D = start/end marker, U+200B = bit 0, U+200C = bit 1.
+const ZW0 = "\u200B", ZW1 = "\u200C", ZWM = "\u200D";
+export function encodeFingerprint(hex) {
+  const s = String(hex == null ? "" : hex).toLowerCase();
+  if (!/^[0-9a-f]+$/.test(s)) return "";
+  let bits = "";
+  for (const c of s) bits += parseInt(c, 16).toString(2).padStart(4, "0");
+  return ZWM + bits.replace(/0/g, ZW0).replace(/1/g, ZW1) + ZWM;
+}
+// First complete fingerprint found anywhere in `text` (other text around it and repeats are fine) -> hex, or null.
+export function decodeFingerprint(text) {
+  const re = /\u200D([\u200B\u200C]+)\u200D/g;
+  const s = String(text == null ? "" : text);
+  let m;
+  while ((m = re.exec(s))) {
+    const z = m[1];
+    if (z.length % 4 !== 0) { re.lastIndex = m.index + 1; continue; }
+    let hex = "";
+    for (let i = 0; i < z.length; i += 4) {
+      hex += parseInt(z.slice(i, i + 4).replace(/\u200B/g, "0").replace(/\u200C/g, "1"), 2).toString(16);
+    }
+    return hex;
+  }
+  return null;
+}
+// Inserts the fingerprint right after the first word of `text` (or at the end if it is a single word).
+export function embedFingerprint(text, hex) {
+  const s = String(text);
+  const fp = encodeFingerprint(hex);
+  if (!fp || !s.trim()) return s;
+  const m = /^\s*\S+/.exec(s);
+  const at = m ? m[0].length : s.length;
+  return s.slice(0, at) + fp + s.slice(at);
+}
+// First 32 bits of SHA-256(uid) as 8 hex chars (crypto.subtle; injectable for tests). Same value used by the admin decoder.
+export async function memberFingerprint(uid, cryptoObj) {
+  const buf = await cryptoObj.subtle.digest("SHA-256", new TextEncoder().encode(String(uid)));
+  return Array.from(new Uint8Array(buf).slice(0, 4)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
 }

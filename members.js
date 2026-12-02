@@ -3,13 +3,13 @@
 // el servidor solo entrega `content` a miembros verificados y activados.
 import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged,
-  sendEmailVerification, sendPasswordResetEmail
+  sendEmailVerification, sendPasswordResetEmail, signInWithCustomToken
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   doc, getDoc, setDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { initFirebase, h, clear, itemCard, authMessage } from "./common.js";
-import { normalizeCode, redeemMessage, isDailyAlert } from "./util.js";
+import { normalizeCode, redeemMessage, isDailyAlert, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js";
 
 // Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
 // the client only asks the store to re-check the purchase for the signed-in, verified email.
@@ -37,7 +37,7 @@ function storeLink(text) {
   return h("a", { href: STORE, class: "btn btn--primary", target: "_blank", rel: "noopener noreferrer" }, text || "Comprar acceso");
 }
 
-// Returns true/false from the store, or null if it could not answer (asleep, not configured, offline).
+// Returns {active, suspended} from the store, or null if it could not answer (asleep, not configured, offline).
 async function claimPurchase(user) {
   const ctrl = new AbortController();
   const timer = setTimeout(function () { ctrl.abort(); }, 60000);   // free Render plan: cold start 30-50 s
@@ -46,13 +46,15 @@ async function claimPurchase(user) {
     const r = await fetch(STORE + "/api/members/claim", {
       method: "POST", headers: { Authorization: "Bearer " + token }, signal: ctrl.signal
     });
+    let data = null;
+    try { data = await r.json(); } catch (e) { data = null; }
+    if (isSuspended(r.status, data) || (data && data.suspended === true)) return { active: false, suspended: true };
     if (!r.ok) return null;
-    const data = await r.json();
-    return data && data.active === true;
+    return { active: !!data && data.active === true, suspended: false };
   } catch (e) { return null; } finally { clearTimeout(timer); }
 }
 
-// Returns the HTTP status of POST /api/members/redeem (0 = no answer: asleep, offline, timeout).
+// Returns {status, body} of POST /api/members/redeem (status 0 = no answer: asleep, offline, timeout).
 async function redeemCode(user, code) {
   const ctrl = new AbortController();
   const timer = setTimeout(function () { ctrl.abort(); }, 60000);
@@ -63,8 +65,10 @@ async function redeemCode(user, code) {
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({ code: code })
     });
-    return r.status;
-  } catch (e) { return 0; } finally { clearTimeout(timer); }
+    let body = null;
+    try { body = await r.json(); } catch (e) { body = null; }
+    return { status: r.status, body: body };
+  } catch (e) { return { status: 0, body: null }; } finally { clearTimeout(timer); }
 }
 
 function redeemBox(fb, user) {
@@ -81,15 +85,128 @@ function redeemBox(fb, user) {
     if (!code) { note.textContent = redeemMessage(400); note.className = "msg err"; return; }
     input.value = code;
     btn.disabled = true; note.textContent = "Canjeando… (puede tardar hasta un minuto)"; note.className = "msg";
-    const status = await redeemCode(user, code);
-    btn.disabled = false;
-    note.textContent = redeemMessage(status); note.className = "msg " + (status === 200 ? "ok" : "err");
+    const res = await redeemCode(user, code);
+    const status = res.status;
+    btn.disabled = isSuspended(status, res.body);      // suspended: nothing more to offer
+    note.textContent = redeemMessage(status, res.body); note.className = "msg " + (status === 200 ? "ok" : "err");
     if (status === 200) setTimeout(function () { renderArea(fb, fb.auth.currentUser); }, 800);
   });
   return form;
 }
 
+// bind is only called from renderArea AFTER ensureMemberDoc created members/{uid} (the store writes activeDeviceId with merge).
+// ---- One device per member ------------------------------------------------------------------
+// Flow: after login with a verified email (and not admin) the ID token must carry the custom claim
+// `device` == this browser's deviceId. If not, the store binds it (POST /api/members/device/bind) and returns a
+// customToken; signInWithCustomToken then gives a token WITH that claim. The rules (isActiveDevice) are what
+// really protect the content; this is only the UI. New device => 6-digit code by email (/device/confirm).
+let deviceIdCache = null;
+function getDeviceId() {          // localStorage "arceus_device_id"; if storage fails it lives in memory for the session
+  if (!deviceIdCache) {
+    let st = null;
+    try { st = window.localStorage; } catch (e) { st = null; }
+    deviceIdCache = loadOrCreateDeviceId(st, globalThis.crypto);
+  }
+  return deviceIdCache;
+}
+
+// LOOP GUARD (signInWithCustomToken re-triggers onAuthStateChanged / we re-render by hand):
+//  1) the gate only binds when claims.device !== deviceId; once the custom token is in, the claim matches and we pass;
+//  2) deviceBusy = request in flight: renders started meanwhile return at once;
+//  3) justBoundUid: if we JUST bound this uid and the claim is still wrong, show an error, never bind again;
+//  4) renderSeq: an older render that resumes after an await stops if a newer one started.
+let deviceBusy = false;
+let justBoundUid = null;
+let renderSeq = 0;
+
+// {status, body}; status 0 = no answer (asleep, offline, timeout 60 s: free Render plan cold start)
+async function deviceRequest(user, path, payload) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(function () { ctrl.abort(); }, 60000);
+  try {
+    const token = await user.getIdToken();
+    const r = await fetch(STORE + path, {
+      method: "POST", signal: ctrl.signal,
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    let body = null;
+    try { body = await r.json(); } catch (e) { body = null; }
+    return { status: r.status, body: body };
+  } catch (e) { return { status: 0, body: null }; } finally { clearTimeout(timer); }
+}
+
+function devicePanel(fb, user, box, opts) {
+  const deviceId = getDeviceId();
+  const intro = h("p", null, opts.taken ? "Tu cuenta se abrió en otro dispositivo. Pide un código para usarla aquí." : "Comprobando este dispositivo…");
+  const note = h("p", { class: "msg", role: "status", "aria-live": "polite" });
+  const reqBtn = h("button", { type: "button", class: "btn btn--primary" }, "Pedir código");
+  const input = h("input", { id: "device-code", class: "input input--mono", type: "text", inputmode: "numeric", autocomplete: "one-time-code",
+    maxlength: "6", pattern: "[0-9]{6}", placeholder: "123456" });
+  const okBtn = h("button", { type: "submit", class: "btn btn--primary" }, "Confirmar código");
+  const resendBtn = h("button", { type: "button", class: "btn btn--ghost" }, "Reenviar código");
+  const form = h("form", { id: "form-device", autocomplete: "off", hidden: "" },
+    h("label", { for: "device-code" }, "Código de 6 dígitos"), input, okBtn, " ", resendBtn);
+  reqBtn.hidden = !!opts.auto;
+  function setBusy(b) {
+    deviceBusy = b;
+    [reqBtn, okBtn, resendBtn, input].forEach(function (el) { el.disabled = b; });
+  }
+  function say2(text, ok) { note.textContent = text || ""; note.className = "msg " + (ok ? "ok" : "err"); }
+
+  async function call(path, payload) {
+    if (deviceBusy) return;
+    setBusy(true); say2("Conectando… (puede tardar hasta un minuto)", true);
+    const r = await deviceRequest(user, path, payload);
+    const b = r.body || {};
+    if (r.status === 200 && b.status === "bound" && typeof b.customToken === "string") {
+      say2("Dispositivo vinculado. Cargando…", true);
+      justBoundUid = user.uid;
+      try {
+        await signInWithCustomToken(fb.auth, b.customToken);
+      } catch (e) { justBoundUid = null; setBusy(false); say2(authMessage(e)); return; }
+      setBusy(false);
+      // The listener only fires when the uid changes, so render by hand (renders are de-duplicated by renderSeq).
+      renderArea(fb, fb.auth.currentUser);
+      return;
+    }
+    setBusy(false);
+    if (isSuspended(r.status, b)) {      // show exactly the server text; no code box, no more buttons
+      intro.textContent = ""; reqBtn.hidden = true; form.hidden = true; say2(b.error.trim());
+      return;
+    }
+    if (r.status === 409 && b.status === "new_device") {
+      if (opts.hadClaim) intro.textContent = "Tu cuenta se abrió en otro dispositivo. Pide un código para usarla aquí.";
+      else intro.textContent = "Este es un dispositivo nuevo. Confirma que eres tú con el código que te enviamos.";
+      reqBtn.hidden = true; form.hidden = false;
+      say2("Te enviamos un código a " + (b.emailHint || "tu correo") + ". Caduca en 10 minutos. Revisa también el spam.", true);
+      input.focus();
+      return;
+    }
+    say2(deviceErrorMessage(r.status, b));
+    if (r.status === 410 || r.status === 404) { input.value = ""; }
+  }
+  const bind = function () { return call("/api/members/device/bind", { deviceId: deviceId, userAgent: String(navigator.userAgent || "").slice(0, 200) }); };
+  reqBtn.addEventListener("click", bind);
+  resendBtn.addEventListener("click", bind);
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    const code = input.value.replace(/\s+/g, "");
+    if (!/^[0-9]{6}$/.test(code)) { say2("Escribe los 6 dígitos del código."); return; }
+    call("/api/members/device/confirm", { deviceId: deviceId, code: code });
+  });
+  box.appendChild(h("div", { class: "box" }, h("b", null, "Un dispositivo por cuenta"), intro, reqBtn, form, note));
+  if (opts.auto) bind();
+}
+
+async function isAdminUser(fb, user) {   // admins/{uid}: a person may read only their own record
+  try { return (await getDoc(doc(fb.db, "admins", user.uid))).exists(); } catch (e) { return false; }
+}
+
 async function renderArea(fb, user) {
+  if (deviceBusy) return;                 // a bind/confirm request is in flight: its own handler re-renders
+  const seq = ++renderSeq;
+  const stale = function () { return seq !== renderSeq; };
   show("view-area");
   $("who").textContent = user.email;
   const box = $("area");
@@ -107,15 +224,26 @@ async function renderArea(fb, user) {
       } }, "Reenviar correo")));
     return;
   }
+  // Admins skip the device flow entirely (the rules let them read everything).
+  const admin = await isAdminUser(fb, user);
+  if (stale()) return;
   let active = false;
   try { active = await ensureMemberDoc(fb, user); } catch (e) { say(authMessage(e)); }
+  if (stale()) return;
   if (!active) {
     const wait = h("p", { class: "mut" }, "Comprobando si tienes una compra con este correo… (puede tardar hasta un minuto)");
     box.appendChild(wait);
     const claimed = await claimPurchase(user);
-    if (claimed) {
+    if (stale()) return;
+    if (claimed && claimed.suspended) {
+      if (wait.parentNode) wait.parentNode.removeChild(wait);
+      box.appendChild(h("div", { class: "box" }, h("b", null, SUSPENDED_MESSAGE)));   // no code / redeem boxes
+      return;
+    }
+    if (claimed && claimed.active) {
       try { active = await ensureMemberDoc(fb, user); } catch (e) { say(authMessage(e)); }
     }
+    if (stale()) return;
     if (wait.parentNode) wait.parentNode.removeChild(wait);
   }
   if (!active) {
@@ -126,17 +254,52 @@ async function renderArea(fb, user) {
     box.appendChild(h("div", { class: "box" }, redeemBox(fb, user)));
     return;
   }
+  if (!admin) {
+    let res = null;
+    try { res = await user.getIdTokenResult(); } catch (e) { say(authMessage(e)); return; }
+    if (stale()) return;
+    const claims = res.claims || {};
+    const mine = getDeviceId();
+    if (claims.device === mine) {
+      // After signInWithCustomToken the ID token must still carry email_verified (the rules require it); the
+      // Firebase user record keeps it, but if it were missing we must show an error, not bind again (no loop).
+      if (!claims.email_verified) {
+        justBoundUid = null;
+        box.appendChild(h("div", { class: "box" }, h("b", null, "No se pudo verificar tu sesión."),
+          h("p", null, "Tu sesión no conserva el correo verificado. Sal, vuelve a entrar y prueba de nuevo.")));
+        return;
+      }
+      justBoundUid = null;
+    } else if (justBoundUid === user.uid) {
+      justBoundUid = null;                // just bound and the claim is still wrong: never bind twice in a row
+      box.appendChild(h("div", { class: "box" }, h("b", null, "No se pudo vincular este dispositivo."),
+        h("p", null, "Sal, vuelve a entrar y prueba de nuevo. Si sigue fallando, contacta con soporte.")));
+      return;
+    } else {
+      devicePanel(fb, user, box, { auto: true, hadClaim: !!claims.device });
+      return;
+    }
+  }
   try {
     // The rules only allow this query when it is restricted to published documents.
     const snap = await getDocs(query(collection(fb.db, "content"), where("published", "==", true)));
+    let fp = "";
+    try { fp = await memberFingerprint(user.uid, globalThis.crypto); } catch (e) { fp = ""; }   // crypto.subtle needs https
+    if (stale()) return;
+    const wm = { label: watermarkLabel(user.email, new Date()), fp: fp };
     const items = snap.docs.map(function (d) { return d.data(); });
     items.sort(function (a, b) {
       return (isDailyAlert(b) - isDailyAlert(a)) || ((a.order || 0) - (b.order || 0));
     });
     if (!items.length) box.appendChild(h("p", { class: "mut" }, "Todavía no hay contenido publicado."));
     // The daily alert (order 0) is the star: shown first and big; the rest are collapsible cards below.
-    items.forEach(function (d) { box.appendChild(itemCard(d)); });
+    items.forEach(function (d) { box.appendChild(itemCard(d, wm)); });
   } catch (e) {
+    if (stale()) return;
+    if (!admin && e && e.code === "permission-denied") {   // active member but another device took over
+      devicePanel(fb, user, box, { auto: false, taken: true, hadClaim: true });
+      return;
+    }
     box.appendChild(h("div", { class: "box" }, h("b", null, "No se pudo cargar el contenido."), h("p", null, authMessage(e))));
   }
 }
