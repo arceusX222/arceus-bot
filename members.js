@@ -10,6 +10,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { initFirebase, h, clear, contentCard, authMessage } from "./common.js";
 
+// Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
+// the client only asks the store to re-check the purchase for the signed-in, verified email.
+const STORE = "https://arceus-store.onrender.com";
+
 const $ = function (id) { return document.getElementById(id); };
 const msg = $("msg");
 function say(text, ok) { msg.textContent = text || ""; msg.className = "msg " + (ok ? "ok" : "err"); }
@@ -26,6 +30,25 @@ async function ensureMemberDoc(fb, user) {
     return false;
   }
   return snap.data().active === true;
+}
+
+function storeLink(text) {
+  return h("a", { href: STORE, class: "btn", target: "_blank", rel: "noopener noreferrer" }, text || "Comprar acceso");
+}
+
+// Returns true/false from the store, or null if it could not answer (asleep, not configured, offline).
+async function claimPurchase(user) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(function () { ctrl.abort(); }, 60000);   // free Render plan: cold start 30-50 s
+  try {
+    const token = await user.getIdToken(true);
+    const r = await fetch(STORE + "/api/members/claim", {
+      method: "POST", headers: { Authorization: "Bearer " + token }, signal: ctrl.signal
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    return data && data.active === true;
+  } catch (e) { return null; } finally { clearTimeout(timer); }
 }
 
 async function renderArea(fb, user) {
@@ -49,7 +72,18 @@ async function renderArea(fb, user) {
   let active = false;
   try { active = await ensureMemberDoc(fb, user); } catch (e) { say(authMessage(e)); }
   if (!active) {
-    box.appendChild(h("div", { class: "box" }, h("b", null, "Tu acceso está pendiente."), h("p", null, "El administrador debe activarlo."),
+    const wait = h("p", { class: "mut" }, "Comprobando si tienes una compra con este correo… (puede tardar hasta un minuto)");
+    box.appendChild(wait);
+    const claimed = await claimPurchase(user);
+    if (claimed) {
+      try { active = await ensureMemberDoc(fb, user); } catch (e) { say(authMessage(e)); }
+    }
+    if (wait.parentNode) wait.parentNode.removeChild(wait);
+  }
+  if (!active) {
+    box.appendChild(h("div", { class: "box" }, h("b", null, "Tu acceso está pendiente."),
+      h("p", null, "Si ya pagaste, tu acceso se activa al entrar con el mismo correo que usaste en la compra. Si aún no tienes acceso, puedes comprarlo en la tienda."),
+      storeLink("Comprar acceso"), " ",
       h("button", { type: "button", class: "btn alt", onclick: function () { renderArea(fb, fb.auth.currentUser); } }, "Comprobar de nuevo")));
     return;
   }
