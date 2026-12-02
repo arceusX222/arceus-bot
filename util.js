@@ -72,3 +72,28 @@ export function parseMarkdown(text) {
   flush();
   return blocks;
 }
+
+// Backup access code from the store (ARCX-XXXX-XXXX-XXXX-XXXX). Accepts lower case, spaces and missing
+// dashes; returns the canonical form, or null when it cannot be a valid code.
+export function normalizeCode(text) {
+  let raw = String(text == null ? "" : text).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (raw.length === 20 && raw.slice(0, 4) === "ARCX") raw = raw.slice(4);
+  if (!/^[A-Z0-9]{16}$/.test(raw)) return null;
+  return "ARCX-" + raw.match(/.{4}/g).join("-");
+}
+
+// Spanish message for each answer of POST /api/members/redeem.
+export function redeemMessage(status) {
+  switch (status) {
+    case 200: return "Código canjeado: tu acceso está activado.";
+    case 400: return "El código no tiene el formato correcto (ARCX-XXXX-XXXX-XXXX-XXXX).";
+    case 401: return "Tu sesión ha caducado. Sal y vuelve a entrar, y prueba otra vez.";
+    case 403: return "Primero verifica tu correo (revisa tu bandeja de entrada) y vuelve a intentarlo.";
+    case 404: return "Ese código no existe. Revisa que lo has copiado bien.";
+    case 409: return "Ese código ya se usó con otra cuenta. Si es un error, contacta con el administrador.";
+    case 410: return "Ese código ya no tiene un acceso activo (cancelado, revocado o caducado). Renueva tu compra en la tienda.";
+    case 429: return "Demasiados intentos. Espera un minuto y vuelve a probar.";
+    case 503: return "La tienda no está disponible ahora mismo. Prueba en unos minutos.";
+    default: return "No se pudo canjear el código ahora mismo. Prueba en unos minutos.";
+  }
+}

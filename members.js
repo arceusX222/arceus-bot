@@ -9,6 +9,7 @@ import {
   doc, getDoc, setDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { initFirebase, h, clear, contentCard, authMessage } from "./common.js";
+import { normalizeCode, redeemMessage } from "./util.js";
 
 // Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
 // the client only asks the store to re-check the purchase for the signed-in, verified email.
@@ -51,6 +52,43 @@ async function claimPurchase(user) {
   } catch (e) { return null; } finally { clearTimeout(timer); }
 }
 
+// Returns the HTTP status of POST /api/members/redeem (0 = no answer: asleep, offline, timeout).
+async function redeemCode(user, code) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(function () { ctrl.abort(); }, 60000);
+  try {
+    const token = await user.getIdToken(true);
+    const r = await fetch(STORE + "/api/members/redeem", {
+      method: "POST", signal: ctrl.signal,
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ code: code })
+    });
+    return r.status;
+  } catch (e) { return 0; } finally { clearTimeout(timer); }
+}
+
+function redeemBox(fb, user) {
+  const input = h("input", { id: "redeem-code", type: "text", autocomplete: "off", spellcheck: "false",
+    placeholder: "ARCX-XXXX-XXXX-XXXX-XXXX", maxlength: "40" });
+  const note = h("p", { class: "msg", role: "status", "aria-live": "polite" });
+  const btn = h("button", { type: "submit", class: "btn" }, "Canjear código");
+  const form = h("form", { id: "form-redeem", autocomplete: "off" },
+    h("label", { for: "redeem-code" }, "¿Compraste con otro correo? Canjea tu código de acceso"),
+    input, btn, note);
+  form.addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    const code = normalizeCode(input.value);
+    if (!code) { note.textContent = redeemMessage(400); note.className = "msg err"; return; }
+    input.value = code;
+    btn.disabled = true; note.textContent = "Canjeando… (puede tardar hasta un minuto)"; note.className = "msg";
+    const status = await redeemCode(user, code);
+    btn.disabled = false;
+    note.textContent = redeemMessage(status); note.className = "msg " + (status === 200 ? "ok" : "err");
+    if (status === 200) setTimeout(function () { renderArea(fb, fb.auth.currentUser); }, 800);
+  });
+  return form;
+}
+
 async function renderArea(fb, user) {
   show("view-area");
   $("who").textContent = user.email;
@@ -85,6 +123,7 @@ async function renderArea(fb, user) {
       h("p", null, "Si ya pagaste, tu acceso se activa al entrar con el mismo correo que usaste en la compra. Si aún no tienes acceso, puedes comprarlo en la tienda."),
       storeLink("Comprar acceso"), " ",
       h("button", { type: "button", class: "btn alt", onclick: function () { renderArea(fb, fb.auth.currentUser); } }, "Comprobar de nuevo")));
+    box.appendChild(h("div", { class: "box" }, redeemBox(fb, user)));
     return;
   }
   try {
