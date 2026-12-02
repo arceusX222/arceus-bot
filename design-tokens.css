@@ -1,0 +1,194 @@
+/* ARCEUS design system - tokens + componentes base. Sin frameworks, autocontenido. */
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Hanken+Grotesk:wght@400..700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+
+:root {
+  color-scheme: dark;
+
+  /* Fondos en capas: "noche de mesa de operaciones" (de lo más profundo a lo más elevado) */
+  --bg-0: #06080d;
+  --bg-1: #0a0d15;
+  --bg-2: #0f1320;
+  --bg-3: #151b2c;
+  --bg-glow: #1a1f4a;
+
+  /* Bordes */
+  --line: #232a3d;
+  --line-strong: #34405c;
+
+  /* Texto (todos AA sobre bg-0..bg-3) */
+  --text: #eef0f6;
+  --text-2: #b4bccf;
+  --text-3: #8993ab;
+
+  /* Acento primario: violeta-pervinca, distinto de las señales */
+  --accent: #9a8cff;
+  --accent-hover: #b0a5ff;
+  --accent-ink: #0a0b1a;      /* texto sobre fondo acento */
+  --accent-soft: rgba(154, 140, 255, .14);
+
+  /* Señales: COMPRAR / VENDER / MANTENER / NADA */
+  --sig-buy: #4ee3a4;
+  --sig-buy-bg: rgba(78, 227, 164, .12);
+  --sig-sell: #ff7d86;
+  --sig-sell-bg: rgba(255, 125, 134, .12);
+  --sig-hold: #f4bf5b;
+  --sig-hold-bg: rgba(244, 191, 91, .12);
+  --sig-none: #9aa6bd;
+  --sig-none-bg: rgba(154, 166, 189, .12);
+  --danger: #ff7d86;
+  --focus: #c9c2ff;
+
+  /* Tipografía */
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+
+  /* Escala tipográfica (fluida, mobile-first) */
+  --fs-xs: .78rem;
+  --fs-sm: .875rem;
+  --fs-base: 1rem;
+  --fs-md: 1.125rem;
+  --fs-lg: clamp(1.25rem, 1.1rem + .6vw, 1.5rem);
+  --fs-xl: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem);
+  --fs-2xl: clamp(2.1rem, 1.5rem + 3vw, 3.5rem);
+  --fs-3xl: clamp(2.6rem, 1.6rem + 5vw, 5rem);
+  --lh-tight: 1.05;
+  --lh-snug: 1.25;
+  --lh-body: 1.6;
+
+  /* Espaciado (base 4px) */
+  --sp-1: .25rem;
+  --sp-2: .5rem;
+  --sp-3: .75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --sp-8: 4.5rem;
+  --sp-9: 7rem;
+
+  /* Radios */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+
+  /* Sombras y brillos */
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-2: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 18px 48px rgba(0, 0, 0, .5);
+  --glow-accent: 0 0 0 1px rgba(154, 140, 255, .5), 0 0 32px rgba(154, 140, 255, .25);
+  --glow-buy: 0 0 24px rgba(78, 227, 164, .25);
+  --glow-sell: 0 0 24px rgba(255, 125, 134, .25);
+
+  /* Movimiento */
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-slow: 480ms;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+
+  /* Layout */
+  --container: 1080px;
+  --gutter: 1.25rem;
+}
+
+/* Base: reset mínimo y fondo con halo sutil */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg-0) radial-gradient(ellipse 80% 40% at 50% -10%, var(--bg-glow), transparent 70%) no-repeat;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: var(--lh-snug);
+  letter-spacing: -.02em;
+  margin: 0 0 var(--sp-3);
+  text-wrap: balance;
+}
+h1 { font-size: var(--fs-3xl); line-height: var(--lh-tight); letter-spacing: -.035em; }
+h2 { font-size: var(--fs-xl); }
+h3 { font-size: var(--fs-lg); }
+p { margin: 0 0 var(--sp-4); max-width: 68ch; color: var(--text-2); }
+a { color: var(--accent); text-underline-offset: .2em; }
+a:hover { color: var(--accent-hover); }
+.num, .price { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Foco visible para teclado */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: var(--r-sm); }
+
+/* Layout: contenedor y sección */
+.container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); }
+.section { padding-block: var(--sp-8); }
+.section + .section { border-top: 1px solid var(--line); }
+
+/* Eyebrow: etiqueta corta con punto de acento (sin mayúsculas forzadas) */
+.eyebrow {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  font-size: var(--fs-sm); font-weight: 600; color: var(--text-2);
+  margin-bottom: var(--sp-3);
+}
+.eyebrow::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+/* Botones */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  min-height: 48px; padding: .7rem 1.4rem;
+  font: 600 var(--fs-base)/1 var(--font-body);
+  border: 1px solid transparent; border-radius: var(--r-md);
+  background: var(--bg-3); color: var(--text);
+  text-decoration: none; cursor: pointer;
+  transition: background var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease), transform var(--dur-fast) var(--ease), border-color var(--dur-base) var(--ease);
+}
+.btn:active { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.btn--primary { background: var(--accent); color: var(--accent-ink); }
+.btn--primary:hover { background: var(--accent-hover); color: var(--accent-ink); box-shadow: var(--glow-accent); }
+.btn--ghost { background: transparent; color: var(--text); border-color: var(--line-strong); }
+.btn--ghost:hover { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+
+/* Tarjeta */
+.card {
+  background: linear-gradient(180deg, var(--bg-3), var(--bg-2));
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  padding: var(--sp-5); box-shadow: var(--shadow-1);
+}
+.card--accent { border-color: var(--accent); box-shadow: var(--shadow-1), var(--glow-accent); }
+
+/* Insignias de señal (el color nunca va solo: lleva texto) */
+.badge {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  padding: .3rem .75rem; border-radius: var(--r-pill);
+  font: 600 var(--fs-sm)/1.2 var(--font-mono); letter-spacing: .02em;
+  color: var(--sig-none); background: var(--sig-none-bg); border: 1px solid currentColor;
+}
+.badge::before { content: ""; width: 7px; height: 7px; border-radius: var(--r-pill); background: currentColor; }
+.badge--buy  { color: var(--sig-buy);  background: var(--sig-buy-bg); }
+.badge--sell { color: var(--sig-sell); background: var(--sig-sell-bg); }
+.badge--hold { color: var(--sig-hold); background: var(--sig-hold-bg); }
+.badge--none { color: var(--sig-none); background: var(--sig-none-bg); }
+
+/* Formularios */
+label { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); margin-bottom: var(--sp-4); }
+.input, input[type="text"], input[type="email"], input[type="password"], textarea, select {
+  display: block; width: 100%; min-height: 48px; margin-top: var(--sp-2);
+  padding: .7rem .9rem; font: 400 var(--fs-base)/1.4 var(--font-body);
+  color: var(--text); background: var(--bg-1);
+  border: 1px solid var(--line-strong); border-radius: var(--r-md);
+  transition: border-color var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease);
+}
+.input::placeholder, input::placeholder, textarea::placeholder { color: var(--text-3); }
+.input:hover, input:hover, textarea:hover, select:hover { border-color: var(--text-3); }
+.input:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--accent); }
+.input--mono { font-family: var(--font-mono); }
+.error { color: var(--danger); font-size: var(--fs-sm); }
+
+/* Movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

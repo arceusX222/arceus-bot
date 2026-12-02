@@ -8,8 +8,8 @@ import {
 import {
   doc, getDoc, setDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initFirebase, h, clear, contentCard, authMessage } from "./common.js";
-import { normalizeCode, redeemMessage } from "./util.js";
+import { initFirebase, h, clear, itemCard, authMessage } from "./common.js";
+import { normalizeCode, redeemMessage, isDailyAlert } from "./util.js";
 
 // Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
 // the client only asks the store to re-check the purchase for the signed-in, verified email.
@@ -34,7 +34,7 @@ async function ensureMemberDoc(fb, user) {
 }
 
 function storeLink(text) {
-  return h("a", { href: STORE, class: "btn", target: "_blank", rel: "noopener noreferrer" }, text || "Comprar acceso");
+  return h("a", { href: STORE, class: "btn btn--primary", target: "_blank", rel: "noopener noreferrer" }, text || "Comprar acceso");
 }
 
 // Returns true/false from the store, or null if it could not answer (asleep, not configured, offline).
@@ -68,10 +68,10 @@ async function redeemCode(user, code) {
 }
 
 function redeemBox(fb, user) {
-  const input = h("input", { id: "redeem-code", type: "text", autocomplete: "off", spellcheck: "false",
+  const input = h("input", { id: "redeem-code", class: "input input--mono", type: "text", autocomplete: "off", spellcheck: "false",
     placeholder: "ARCX-XXXX-XXXX-XXXX-XXXX", maxlength: "40" });
   const note = h("p", { class: "msg", role: "status", "aria-live": "polite" });
-  const btn = h("button", { type: "submit", class: "btn" }, "Canjear código");
+  const btn = h("button", { type: "submit", class: "btn btn--primary" }, "Canjear código");
   const form = h("form", { id: "form-redeem", autocomplete: "off" },
     h("label", { for: "redeem-code" }, "¿Compraste con otro correo? Canjea tu código de acceso"),
     input, btn, note);
@@ -98,11 +98,11 @@ async function renderArea(fb, user) {
     box.appendChild(h("div", { class: "box" },
       h("b", null, "Verifica tu correo"),
       h("p", null, "Te hemos enviado un correo con un enlace. Ábrelo y después pulsa el botón."),
-      h("button", { type: "button", class: "btn", onclick: async function () {
+      h("button", { type: "button", class: "btn btn--primary", onclick: async function () {
         try { await user.reload(); await user.getIdToken(true); renderArea(fb, fb.auth.currentUser); } catch (e) { say(authMessage(e)); }
       } }, "Ya lo verifiqué"),
       " ",
-      h("button", { type: "button", class: "btn alt", onclick: async function () {
+      h("button", { type: "button", class: "btn btn--ghost", onclick: async function () {
         try { await sendEmailVerification(user); say("Correo reenviado. Revisa también la carpeta de spam.", true); } catch (e) { say(authMessage(e)); }
       } }, "Reenviar correo")));
     return;
@@ -122,7 +122,7 @@ async function renderArea(fb, user) {
     box.appendChild(h("div", { class: "box" }, h("b", null, "Tu acceso está pendiente."),
       h("p", null, "Si ya pagaste, tu acceso se activa al entrar con el mismo correo que usaste en la compra. Si aún no tienes acceso, puedes comprarlo en la tienda."),
       storeLink("Comprar acceso"), " ",
-      h("button", { type: "button", class: "btn alt", onclick: function () { renderArea(fb, fb.auth.currentUser); } }, "Comprobar de nuevo")));
+      h("button", { type: "button", class: "btn btn--ghost", onclick: function () { renderArea(fb, fb.auth.currentUser); } }, "Comprobar de nuevo")));
     box.appendChild(h("div", { class: "box" }, redeemBox(fb, user)));
     return;
   }
@@ -130,9 +130,12 @@ async function renderArea(fb, user) {
     // The rules only allow this query when it is restricted to published documents.
     const snap = await getDocs(query(collection(fb.db, "content"), where("published", "==", true)));
     const items = snap.docs.map(function (d) { return d.data(); });
-    items.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+    items.sort(function (a, b) {
+      return (isDailyAlert(b) - isDailyAlert(a)) || ((a.order || 0) - (b.order || 0));
+    });
     if (!items.length) box.appendChild(h("p", { class: "mut" }, "Todavía no hay contenido publicado."));
-    items.forEach(function (d) { box.appendChild(contentCard(d)); });
+    // The daily alert (order 0) is the star: shown first and big; the rest are collapsible cards below.
+    items.forEach(function (d) { box.appendChild(itemCard(d)); });
   } catch (e) {
     box.appendChild(h("div", { class: "box" }, h("b", null, "No se pudo cargar el contenido."), h("p", null, authMessage(e))));
   }
@@ -162,8 +165,13 @@ async function main() {
     try { await sendPasswordResetEmail(fb.auth, email); say("Si el correo existe, recibirás un enlace para cambiar la contraseña.", true); } catch (e) { say(authMessage(e)); }
   });
   $("btn-logout").addEventListener("click", function () { signOut(fb.auth); });
-  $("tab-login").addEventListener("click", function () { $("form-login").hidden = false; $("form-register").hidden = true; });
-  $("tab-register").addEventListener("click", function () { $("form-login").hidden = true; $("form-register").hidden = false; });
+  function pickTab(register) {
+    $("form-login").hidden = register; $("form-register").hidden = !register;
+    $("tab-login").setAttribute("aria-pressed", register ? "false" : "true");
+    $("tab-register").setAttribute("aria-pressed", register ? "true" : "false");
+  }
+  $("tab-login").addEventListener("click", function () { pickTab(false); });
+  $("tab-register").addEventListener("click", function () { pickTab(true); });
 
   onAuthStateChanged(fb.auth, function (user) {
     if (user) renderArea(fb, user); else show("view-auth");

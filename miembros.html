@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Zona de miembros — ARCEUS AI TRADING</title>
+<link rel="stylesheet" href="design-tokens.css">
 <link rel="stylesheet" href="members.css">
 </head>
 <body>
-<div class="wrap">
-<p><a href="index.html">← Volver al bot en vivo</a></p>
+<div class="container">
+<p><a class="back" href="index.html">← Volver al bot en vivo</a></p>
 <h1>Zona de miembros</h1>
 <p class="mut">Alerta diaria, cursos y reportes. El acceso se activa al comprarlo en la tienda con el mismo correo.</p>
 <p id="msg" class="msg" role="status" aria-live="polite"></p>
@@ -20,31 +21,31 @@
 
 <section id="view-auth" hidden>
 <div class="tabs" role="group" aria-label="Entrar o crear cuenta">
-<button type="button" class="tab" id="tab-login">Entrar</button>
-<button type="button" class="tab" id="tab-register">Crear cuenta</button>
+<button type="button" class="tab" id="tab-login" aria-pressed="true">Entrar</button>
+<button type="button" class="tab" id="tab-register" aria-pressed="false">Crear cuenta</button>
 </div>
-<form id="form-login" autocomplete="on">
+<form id="form-login" class="card" autocomplete="on">
 <label for="login-email">Correo electrónico</label>
 <input id="login-email" type="email" autocomplete="email" required>
 <label for="login-pass">Contraseña</label>
 <input id="login-pass" type="password" autocomplete="current-password" required>
-<button class="btn" type="submit">Entrar</button>
-<button class="btn alt" type="button" id="btn-reset">He olvidado mi contraseña</button>
+<button class="btn btn--primary" type="submit">Entrar</button>
+<button class="btn btn--ghost" type="button" id="btn-reset">He olvidado mi contraseña</button>
 </form>
-<form id="form-register" autocomplete="on" hidden>
+<form id="form-register" class="card" autocomplete="on" hidden>
 <label for="reg-email">Correo electrónico</label>
 <input id="reg-email" type="email" autocomplete="email" required>
 <label for="reg-pass">Contraseña (mínimo 6 caracteres)</label>
 <input id="reg-pass" type="password" autocomplete="new-password" minlength="6" required>
 <label for="reg-pass2">Repite la contraseña</label>
 <input id="reg-pass2" type="password" autocomplete="new-password" minlength="6" required>
-<button class="btn" type="submit">Crear cuenta</button>
+<button class="btn btn--primary" type="submit">Crear cuenta</button>
 <p class="mut">Te enviaremos un correo para verificar tu dirección. Usa el mismo correo con el que compraste el acceso.</p>
 </form>
 </section>
 
 <section id="view-area" hidden>
-<div class="row"><span class="mut">Sesión: <span id="who"></span></span><button class="btn alt" type="button" id="btn-logout">Salir</button></div>
+<div class="row"><span class="mut">Sesión: <span id="who"></span></span><button class="btn btn--ghost btn--sm" type="button" id="btn-logout">Salir</button></div>
 <div id="area"></div>
 </section>
 <footer class="legal">No es asesoramiento financiero. Los resultados pasados no garantizan resultados futuros.</footer>

@@ -6,62 +6,278 @@
 <meta name="color-scheme" content="dark">
 <title>ARCEUS AI TRADING — Bot en vivo</title>
 <meta name="description" content="Paper trading (operaciones simuladas) de un bot de trading. No es asesoramiento financiero.">
-<style>:root{--bg:#131722;--panel:#1b2030;--grid:#2a2e39;--txt:#d1d4dc;--mut:#8a90a2;--up:#26a69a;--down:#ef5350;--warn:#4a3f1c;--warnb:#b8962e;--accent:#2962ff}
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
-.wrap{max-width:1040px;margin:0 auto;padding:0 14px 40px}
-header{padding:18px 0 8px}
-h1{font-size:1.45rem;margin:0 0 4px;letter-spacing:.2px}
-h2{font-size:1.15rem;margin:26px 0 10px}
-h3{font-size:1rem;margin:16px 0 6px}
-.banner{background:var(--warn);border:1px solid var(--warnb);color:#f5e6b3;border-radius:8px;padding:10px 12px;font-weight:600;font-size:.9rem;position:sticky;top:0;z-index:5}
-label{display:block;font-weight:600;margin:16px 0 6px}
-input[type=number]{width:100%;max-width:340px;background:var(--panel);color:var(--txt);border:1px solid var(--grid);border-radius:8px;padding:10px 12px;font-size:1.1rem}
-select{background:var(--panel);color:var(--txt);border:1px solid var(--grid);border-radius:8px;padding:8px 10px;font-size:1rem}
-.mut{color:var(--mut);font-size:.9rem}
-.tabs{display:flex;gap:6px;margin:16px 0 0;flex-wrap:wrap;border-bottom:1px solid var(--grid)}
-.tab{background:none;border:0;border-bottom:3px solid transparent;color:var(--mut);padding:10px 12px;font-size:.95rem;cursor:pointer}
-.tab[aria-selected=true]{color:var(--txt);border-bottom-color:var(--accent);font-weight:600}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
-.card{background:var(--panel);border:1px solid var(--grid);border-radius:10px;padding:10px 12px}
-.card .k{color:var(--mut);font-size:.8rem}
-.card .v{font-size:1.45rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
-.card .d{font-size:.85rem;font-weight:600}
-.up{color:var(--up)}.down{color:var(--down)}
-.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
-.rng{display:inline-flex;gap:4px;flex-wrap:wrap}
-.rng button{background:var(--panel);color:var(--txt);border:1px solid var(--grid);border-radius:6px;padding:6px 10px;cursor:pointer}
-.rng button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
-.chart{position:relative;background:var(--bg);border:1px solid var(--grid);border-radius:10px;padding:4px}
+<style>/* ARCEUS design system - tokens + componentes base. Sin frameworks, autocontenido. */
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Hanken+Grotesk:wght@400..700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+
+:root {
+  color-scheme: dark;
+
+  /* Fondos en capas: "noche de mesa de operaciones" (de lo más profundo a lo más elevado) */
+  --bg-0: #06080d;
+  --bg-1: #0a0d15;
+  --bg-2: #0f1320;
+  --bg-3: #151b2c;
+  --bg-glow: #1a1f4a;
+
+  /* Bordes */
+  --line: #232a3d;
+  --line-strong: #34405c;
+
+  /* Texto (todos AA sobre bg-0..bg-3) */
+  --text: #eef0f6;
+  --text-2: #b4bccf;
+  --text-3: #8993ab;
+
+  /* Acento primario: violeta-pervinca, distinto de las señales */
+  --accent: #9a8cff;
+  --accent-hover: #b0a5ff;
+  --accent-ink: #0a0b1a;      /* texto sobre fondo acento */
+  --accent-soft: rgba(154, 140, 255, .14);
+
+  /* Señales: COMPRAR / VENDER / MANTENER / NADA */
+  --sig-buy: #4ee3a4;
+  --sig-buy-bg: rgba(78, 227, 164, .12);
+  --sig-sell: #ff7d86;
+  --sig-sell-bg: rgba(255, 125, 134, .12);
+  --sig-hold: #f4bf5b;
+  --sig-hold-bg: rgba(244, 191, 91, .12);
+  --sig-none: #9aa6bd;
+  --sig-none-bg: rgba(154, 166, 189, .12);
+  --danger: #ff7d86;
+  --focus: #c9c2ff;
+
+  /* Tipografía */
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+
+  /* Escala tipográfica (fluida, mobile-first) */
+  --fs-xs: .78rem;
+  --fs-sm: .875rem;
+  --fs-base: 1rem;
+  --fs-md: 1.125rem;
+  --fs-lg: clamp(1.25rem, 1.1rem + .6vw, 1.5rem);
+  --fs-xl: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem);
+  --fs-2xl: clamp(2.1rem, 1.5rem + 3vw, 3.5rem);
+  --fs-3xl: clamp(2.6rem, 1.6rem + 5vw, 5rem);
+  --lh-tight: 1.05;
+  --lh-snug: 1.25;
+  --lh-body: 1.6;
+
+  /* Espaciado (base 4px) */
+  --sp-1: .25rem;
+  --sp-2: .5rem;
+  --sp-3: .75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --sp-8: 4.5rem;
+  --sp-9: 7rem;
+
+  /* Radios */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+
+  /* Sombras y brillos */
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-2: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 18px 48px rgba(0, 0, 0, .5);
+  --glow-accent: 0 0 0 1px rgba(154, 140, 255, .5), 0 0 32px rgba(154, 140, 255, .25);
+  --glow-buy: 0 0 24px rgba(78, 227, 164, .25);
+  --glow-sell: 0 0 24px rgba(255, 125, 134, .25);
+
+  /* Movimiento */
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-slow: 480ms;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+
+  /* Layout */
+  --container: 1080px;
+  --gutter: 1.25rem;
+}
+
+/* Base: reset mínimo y fondo con halo sutil */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg-0) radial-gradient(ellipse 80% 40% at 50% -10%, var(--bg-glow), transparent 70%) no-repeat;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: var(--lh-snug);
+  letter-spacing: -.02em;
+  margin: 0 0 var(--sp-3);
+  text-wrap: balance;
+}
+h1 { font-size: var(--fs-3xl); line-height: var(--lh-tight); letter-spacing: -.035em; }
+h2 { font-size: var(--fs-xl); }
+h3 { font-size: var(--fs-lg); }
+p { margin: 0 0 var(--sp-4); max-width: 68ch; color: var(--text-2); }
+a { color: var(--accent); text-underline-offset: .2em; }
+a:hover { color: var(--accent-hover); }
+.num, .price { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Foco visible para teclado */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: var(--r-sm); }
+
+/* Layout: contenedor y sección */
+.container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); }
+.section { padding-block: var(--sp-8); }
+.section + .section { border-top: 1px solid var(--line); }
+
+/* Eyebrow: etiqueta corta con punto de acento (sin mayúsculas forzadas) */
+.eyebrow {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  font-size: var(--fs-sm); font-weight: 600; color: var(--text-2);
+  margin-bottom: var(--sp-3);
+}
+.eyebrow::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+/* Botones */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  min-height: 48px; padding: .7rem 1.4rem;
+  font: 600 var(--fs-base)/1 var(--font-body);
+  border: 1px solid transparent; border-radius: var(--r-md);
+  background: var(--bg-3); color: var(--text);
+  text-decoration: none; cursor: pointer;
+  transition: background var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease), transform var(--dur-fast) var(--ease), border-color var(--dur-base) var(--ease);
+}
+.btn:active { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.btn--primary { background: var(--accent); color: var(--accent-ink); }
+.btn--primary:hover { background: var(--accent-hover); color: var(--accent-ink); box-shadow: var(--glow-accent); }
+.btn--ghost { background: transparent; color: var(--text); border-color: var(--line-strong); }
+.btn--ghost:hover { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+
+/* Tarjeta */
+.card {
+  background: linear-gradient(180deg, var(--bg-3), var(--bg-2));
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  padding: var(--sp-5); box-shadow: var(--shadow-1);
+}
+.card--accent { border-color: var(--accent); box-shadow: var(--shadow-1), var(--glow-accent); }
+
+/* Insignias de señal (el color nunca va solo: lleva texto) */
+.badge {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  padding: .3rem .75rem; border-radius: var(--r-pill);
+  font: 600 var(--fs-sm)/1.2 var(--font-mono); letter-spacing: .02em;
+  color: var(--sig-none); background: var(--sig-none-bg); border: 1px solid currentColor;
+}
+.badge::before { content: ""; width: 7px; height: 7px; border-radius: var(--r-pill); background: currentColor; }
+.badge--buy  { color: var(--sig-buy);  background: var(--sig-buy-bg); }
+.badge--sell { color: var(--sig-sell); background: var(--sig-sell-bg); }
+.badge--hold { color: var(--sig-hold); background: var(--sig-hold-bg); }
+.badge--none { color: var(--sig-none); background: var(--sig-none-bg); }
+
+/* Formularios */
+label { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); margin-bottom: var(--sp-4); }
+.input, input[type="text"], input[type="email"], input[type="password"], textarea, select {
+  display: block; width: 100%; min-height: 48px; margin-top: var(--sp-2);
+  padding: .7rem .9rem; font: 400 var(--fs-base)/1.4 var(--font-body);
+  color: var(--text); background: var(--bg-1);
+  border: 1px solid var(--line-strong); border-radius: var(--r-md);
+  transition: border-color var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease);
+}
+.input::placeholder, input::placeholder, textarea::placeholder { color: var(--text-3); }
+.input:hover, input:hover, textarea:hover, select:hover { border-color: var(--text-3); }
+.input:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--accent); }
+.input--mono { font-family: var(--font-mono); }
+.error { color: var(--danger); font-size: var(--fs-sm); }
+
+/* Movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+/* Sitio público de ARCEUS AI TRADING. Va después de design-tokens.css (copia exacta del sistema de diseño). */
+body{overflow-x:hidden}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3) var(--sp-4);padding-block:var(--sp-5) var(--sp-2)}
+.top h1{flex:1 1 16rem;margin:0;font-size:var(--fs-xl);line-height:var(--lh-snug);letter-spacing:-.03em}
+.members-link{min-height:44px;padding:.5rem 1rem;font-size:var(--fs-sm)}
+.lead{font-size:var(--fs-md);color:var(--text-2);margin:var(--sp-3) 0 var(--sp-5)}
+main{padding-bottom:var(--sp-5)}
+main>h2{margin-top:var(--sp-7);padding-top:var(--sp-5);border-top:1px solid var(--line)}
+h2{font-size:var(--fs-lg)}
+h3{font-size:var(--fs-md);margin-top:var(--sp-5)}
+.mut{color:var(--text-3);font-size:var(--fs-sm)}
+.amount-card{display:block}
+.amount-card label{margin-bottom:0;font-size:var(--fs-base);color:var(--text)}
+.amount-card .input{max-width:100%;font-size:var(--fs-xl);font-family:var(--font-mono);font-variant-numeric:tabular-nums;min-height:60px}
+@media(min-width:640px){.amount-card .input{max-width:340px}}
+.amount-card p{margin:var(--sp-3) 0 0}
+
+.tabs{display:grid;grid-template-columns:1fr;gap:var(--sp-2);margin:var(--sp-5) 0 var(--sp-4)}
+.tab{min-height:48px;padding:.6rem 1rem;text-align:left;font:600 var(--fs-sm)/1.3 var(--font-body);color:var(--text-2);background:var(--bg-2);border:1px solid var(--line);border-radius:var(--r-md);cursor:pointer;transition:border-color var(--dur-base) var(--ease),background var(--dur-base) var(--ease)}
+.tab:hover{border-color:var(--line-strong);color:var(--text)}
+.tab[aria-selected=true]{color:var(--text);border-color:var(--accent);background:var(--accent-soft)}
+@media(min-width:640px){.tabs{grid-template-columns:repeat(2,auto);justify-content:start}}
+
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3);margin:var(--sp-4) 0 var(--sp-5)}
+.cards .card{padding:var(--sp-4);min-width:0}
+.cards .card:first-child{grid-column:1/-1;border-color:var(--line-strong)}
+.cards .k{color:var(--text-3);font-size:var(--fs-sm);font-weight:600}
+.cards .v{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:var(--fs-lg);font-weight:600;line-height:var(--lh-snug);overflow-wrap:anywhere}
+.cards .card:first-child .v{font-size:var(--fs-xl)}
+.cards .d{font-family:var(--font-mono);font-size:var(--fs-sm);font-weight:500}
+@media(min-width:760px){.cards{grid-template-columns:1.5fr repeat(2,minmax(0,1fr))}.cards .card:first-child{grid-column:auto;grid-row:span 2}.cards .card:first-child .v{font-size:var(--fs-2xl)}}
+.up{color:var(--sig-buy)}.down{color:var(--sig-sell)}
+
+.ctl{display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center;margin:var(--sp-3) 0}
+.ctl label{display:inline;margin:0}
+.ctl select{width:auto;min-height:44px;margin-top:0;font-family:var(--font-mono)}
+.rng{display:inline-flex;gap:var(--sp-1);flex-wrap:wrap}
+.rng button{min-height:44px;min-width:44px;padding:.4rem .8rem;font:500 var(--fs-sm)/1 var(--font-mono);background:var(--bg-2);color:var(--text-2);border:1px solid var(--line);border-radius:var(--r-md);cursor:pointer}
+.rng button:hover{border-color:var(--line-strong);color:var(--text)}
+.rng button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.chart{position:relative;background:var(--bg-1);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-1)}
 .chart svg{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none}
-.tip{position:absolute;pointer-events:none;background:#0e121c;border:1px solid var(--grid);border-radius:8px;padding:6px 9px;font-size:.78rem;line-height:1.4;z-index:3;display:none;max-width:210px}
-.box{border:1px solid var(--grid);border-radius:10px;padding:12px 14px;background:var(--panel)}
-.box.go{border-color:var(--up)}
-.tw{overflow-x:auto;border:1px solid var(--grid);border-radius:10px}
-table{border-collapse:collapse;width:100%;font-size:.85rem}
-th,td{padding:6px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--grid)}
-th{color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--panel)}
+svg text{font-family:var(--font-mono)}
+.tip{position:absolute;pointer-events:none;background:var(--bg-0);border:1px solid var(--line-strong);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);font-family:var(--font-mono);font-size:var(--fs-xs);line-height:1.45;z-index:3;display:none;max-width:210px;box-shadow:var(--shadow-1)}
+
+.box{border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-4);background:var(--bg-2)}
+.box p:last-child,.box ul:last-child{margin-bottom:0}
+.box.go{border-color:var(--line-strong);display:grid;gap:var(--sp-3)}
+.go-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
+.go-row .num{color:var(--text)}
+.note{border-left:3px solid var(--accent);padding:var(--sp-2) var(--sp-4);background:var(--bg-2);color:var(--text-2);font-size:var(--fs-sm);margin:0 0 var(--sp-4)}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg-2)}
+table{border-collapse:collapse;width:100%;font-size:var(--fs-sm)}
+th,td{padding:var(--sp-2) var(--sp-3);text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}
+th{color:var(--text-3);font-weight:600;font-size:var(--fs-xs);background:var(--bg-3)}
+td.num,td.up,td.down{font-family:var(--font-mono)}
 th:first-child,td:first-child,th:nth-child(2),td:nth-child(2),th:nth-child(3),td:nth-child(3){text-align:left}
-ul{padding-left:20px;margin:6px 0}
-  .hrow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.members-link{background:var(--accent);color:#fff;text-decoration:none;font-weight:600;border-radius:8px;padding:8px 14px;font-size:.9rem}
-.members-link:focus-visible{outline:2px solid #fff;outline-offset:2px}
-footer{margin-top:30px;color:var(--mut);font-size:.85rem;border-top:1px solid var(--grid);padding-top:12px}
+ul{padding-left:1.25rem;margin:var(--sp-2) 0}
+li{color:var(--text-2);margin-bottom:var(--sp-1)}
+li b,p b{color:var(--text)}
+details{margin:var(--sp-3) 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44px;display:flex;align-items:center}
 .sr{position:absolute;left:-9999px}
-svg text{font-family:system-ui,sans-serif}
-@media (max-width:480px){.banner{font-size:.74rem;padding:6px 10px}h1{font-size:1.2rem}.card .v{font-size:1.2rem}.tab{padding:8px 8px;font-size:.85rem}}
-.legal{color:var(--mut,#8a90a2);font-size:.75rem;font-weight:400;margin:28px 0 12px;opacity:.85}
+footer{margin-top:var(--sp-7);padding:var(--sp-4) 0 var(--sp-6);border-top:1px solid var(--line)}
+.legal{color:var(--text-3);font-size:var(--fs-xs);font-weight:400}
+@media(max-width:480px){.tab{padding:.6rem .8rem}}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header><div class="hrow"><h1>ARCEUS AI TRADING — Bot en vivo</h1><a class="members-link" href="miembros.html">Zona de miembros · Acceso</a></div><p class="mut">Un bot que compra y vende ETFs con reglas fijas. Aquí puedes ver qué hace, día a día.</p></header>
+<div class="container">
+<header><div class="top"><h1>ARCEUS AI TRADING — Bot en vivo</h1><a class="btn btn--ghost members-link" href="miembros.html">Zona de miembros · Acceso</a></div><p class="lead">Un bot que compra y vende ETFs con reglas fijas. Aquí puedes ver qué hace, día a día.</p></header>
 <main>
+<div class="card amount-card">
 <label for="amount">¿Con cuánto dinero quieres ver el resultado del bot?</label>
-<input id="amount" type="number" inputmode="decimal" min="1" max="1000000" step="1" value="18" aria-describedby="amount-note">
+<input class="input input--mono" id="amount" type="number" inputmode="decimal" min="1" max="1000000" step="1" value="18" aria-describedby="amount-note">
 <p id="amount-note" class="mut">Los resultados de esta página son paper trading (operaciones simuladas).</p>
+</div>
 <div class="tabs" role="tablist" aria-label="Periodo">
 <button class="tab" role="tab" id="tab-live" aria-selected="true" aria-controls="panel-live" type="button">En vivo (desde 1 dic 2026)</button>
 <button class="tab" role="tab" id="tab-year" aria-selected="false" aria-controls="panel-year" type="button">Últimos 12 meses (simulación con datos pasados)</button>
@@ -75,9 +291,9 @@ svg text{font-family:system-ui,sans-serif}
 <li>La orden se ejecuta en la <b>apertura del día siguiente</b>.</li>
 </ul></div>
 <h2>Competición en vivo</h2>
-<div class="box"><p>Cinco estrategias (A a E) compiten en paper trading (operaciones simuladas) sobre los mismos 20 ETFs y con reglas congeladas de antemano, frente a comprar y mantener (R). Inicio: 2026-12-02. Última vela: 2026-12-01.</p><p class='banner' style='position:static'><b>PROVISIONAL: muestra insuficiente, sin conclusiones. Los criterios C1–C7 solo se aplican al llegar a 100 operaciones cerradas por estrategia o a 6 meses desde el inicio (lo que ocurra antes). Los resultados pasados no garantizan resultados futuros; esto es paper trading (operaciones simuladas) y no es asesoramiento financiero.</b></p><div class='tw'><table><thead><tr><th scope='col'>Pos.</th><th scope='col'>Id</th><th scope='col'>Estrategia</th><th scope='col'>Criterios cumplidos</th><th scope='col'>Aciertos</th><th scope='col'>Profit factor</th><th scope='col'>Operaciones</th><th scope='col'>Retorno/caída mediano</th><th scope='col'>¿Supera a R?</th></tr></thead><tbody><tr><td>1</td><td>A</td><td>RSI(7) 30/70 + filtro SMA200</td><td>0 de 7</td><td>n/d</td><td>n/d</td><td>0</td><td>0,000</td><td>sí</td></tr><tr><td>2</td><td>B</td><td>RSI(7) 30/70 + filtro y salida por SMA200</td><td>0 de 7</td><td>n/d</td><td>n/d</td><td>0</td><td>0,000</td><td>sí</td></tr><tr><td>3</td><td>C</td><td>Bollinger pullback (10, 2σ, tendencia 200)</td><td>0 de 7</td><td>n/d</td><td>n/d</td><td>0</td><td>0,000</td><td>sí</td></tr><tr><td>4</td><td>D</td><td>Donchian 100/50 + trailing 10 %</td><td>0 de 7</td><td>n/d</td><td>n/d</td><td>0</td><td>0,000</td><td>sí</td></tr><tr><td>5</td><td>E</td><td>Precio sobre SMA200 (seguimiento de tendencia)</td><td>0 de 7</td><td>n/d</td><td>n/d</td><td>0</td><td>0,000</td><td>sí</td></tr><tr><td>—</td><td>R</td><td>Comprar y mantener (90 %)</td><td>—</td><td>—</td><td>—</td><td>—</td><td>0,000</td><td>referencia</td></tr></tbody></table></div><p class='mut'>«Criterios cumplidos» son los C1–C7 del protocolo de investigación, solo orientativos hasta llegar a 100 operaciones por estrategia o a 6 meses. El orden es provisional: primero criterios cumplidos, luego retorno/caída mediano y luego aciertos. Protocolo: docs/PROTOCOLO_COMPETICION_EN_VIVO.md.</p></div>
+<div class="box"><p>Cinco estrategias (A a E) compiten en paper trading (operaciones simuladas) sobre los mismos 20 ETFs y con reglas congeladas de antemano, frente a comprar y mantener (R). Inicio: 2026-12-02. Última vela: 2026-12-01.</p><p class='note'><b>PROVISIONAL: muestra insuficiente, sin conclusiones. Los criterios C1–C7 solo se aplican al llegar a 100 operaciones cerradas por estrategia o a 6 meses desde el inicio (lo que ocurra antes). Los resultados pasados no garantizan resultados futuros; esto es paper trading (operaciones simuladas) y no es asesoramiento financiero.</b></p><div class='tw'><table><thead><tr><th scope='col'>Pos.</th><th scope='col'>Id</th><th scope='col'>Estrategia</th><th scope='col'>Criterios cumplidos</th><th scope='col'>Aciertos</th><th scope='col'>Profit factor</th><th scope='col'>Operaciones</th><th scope='col'>Retorno/caída mediano</th><th scope='col'>¿Supera a R?</th></tr></thead><tbody><tr><td>1</td><td>A</td><td>RSI(7) 30/70 + filtro SMA200</td><td class='num'>0 de 7</td><td class='num'>n/d</td><td class='num'>n/d</td><td class='num'>0</td><td class='num'>0,000</td><td>sí</td></tr><tr><td>2</td><td>B</td><td>RSI(7) 30/70 + filtro y salida por SMA200</td><td class='num'>0 de 7</td><td class='num'>n/d</td><td class='num'>n/d</td><td class='num'>0</td><td class='num'>0,000</td><td>sí</td></tr><tr><td>3</td><td>C</td><td>Bollinger pullback (10, 2σ, tendencia 200)</td><td class='num'>0 de 7</td><td class='num'>n/d</td><td class='num'>n/d</td><td class='num'>0</td><td class='num'>0,000</td><td>sí</td></tr><tr><td>4</td><td>D</td><td>Donchian 100/50 + trailing 10 %</td><td class='num'>0 de 7</td><td class='num'>n/d</td><td class='num'>n/d</td><td class='num'>0</td><td class='num'>0,000</td><td>sí</td></tr><tr><td>5</td><td>E</td><td>Precio sobre SMA200 (seguimiento de tendencia)</td><td class='num'>0 de 7</td><td class='num'>n/d</td><td class='num'>n/d</td><td class='num'>0</td><td class='num'>0,000</td><td>sí</td></tr><tr><td>—</td><td>R</td><td>Comprar y mantener (90 %)</td><td>—</td><td>—</td><td>—</td><td>—</td><td>0,000</td><td>referencia</td></tr></tbody></table></div><p class='mut'>«Criterios cumplidos» son los C1–C7 del protocolo de investigación, solo orientativos hasta llegar a 100 operaciones por estrategia o a 6 meses. El orden es provisional: primero criterios cumplidos, luego retorno/caída mediano y luego aciertos. Protocolo: docs/PROTOCOLO_COMPETICION_EN_VIVO.md.</p></div>
 <h2>Transparencia: lo que sabemos</h2>
-<div class="box"><p>Antes de poner el bot en marcha se probó con <b>datos que nunca se habían usado para desarrollarlo</b>, una sola vez por examen y con criterios fijados de antemano. Esto es lo que salió, sin retocar:</p><h3>Examen 1: 10 ETFs que no se habían usado para desarrollar (2019 – nov 2026)</h3><div class='tw'><table><thead><tr><th scope='col'>Configuración</th><th scope='col'>Operaciones</th><th scope='col'>Aciertos</th><th scope='col'>Profit factor</th><th scope='col'>ETFs en positivo</th><th scope='col'>Retorno mediano (comprar y mantener)</th><th scope='col'>Retorno/caída (comprar y mantener)</th><th scope='col'>Criterios cumplidos</th></tr></thead><tbody><tr><td>RSI de 7 días, compra al cruzar 30, vende en 70, solo sobre la media de 200</td><td>185</td><td>77,8 %</td><td>2,69</td><td>9/10</td><td>20,5 % (148,8 %)</td><td>0,098 (0,326)</td><td>5 de 6 · fallan: C6</td></tr><tr><td>RSI de 14 días, compra al cruzar 30, vende en 70</td><td>62</td><td>80,6 %</td><td>4,11</td><td>9/10</td><td>33,9 % (148,8 %)</td><td>0,115 (0,326)</td><td>4 de 6 · fallan: C4, C6</td></tr><tr><td>bollinger_pullback num_std=2, period=10, trend=200</td><td>340</td><td>67,9 %</td><td>1,43</td><td>9/10</td><td>10,0 % (148,8 %)</td><td>0,093 (0,326)</td><td>4 de 6 · fallan: C1, C6</td></tr></tbody></table></div><h3>Examen 2: otros 10 ETFs nuevos, con controles de riesgo (2019 – nov 2026)</h3><div class='tw'><table><thead><tr><th scope='col'>Configuración</th><th scope='col'>Operaciones</th><th scope='col'>Aciertos</th><th scope='col'>Profit factor</th><th scope='col'>ETFs en positivo</th><th scope='col'>Retorno mediano (comprar y mantener)</th><th scope='col'>Retorno/caída (comprar y mantener)</th><th scope='col'>Criterios cumplidos</th></tr></thead><tbody><tr><td>RSI de 7 días, compra al cruzar 30, vende en 70, solo sobre la media de 200, sale si el precio cae bajo esa media</td><td>232</td><td>59,5 %</td><td>1,60</td><td>7/10</td><td>20,8 % (130,8 %)</td><td>0,153 (0,324)</td><td>5 de 7 · fallan: C3, C6</td></tr><tr><td>RSI de 7 días, compra al cruzar 30, vende en 70, solo sobre la media de 200, sale si el precio cae bajo esa media, tamaño por volatilidad 10 %</td><td>232</td><td>59,5 %</td><td>1,54</td><td>7/10</td><td>10,5 % (130,8 %)</td><td>0,146 (0,324)</td><td>5 de 7 · fallan: C3, C6</td></tr><tr><td>RSI de 7 días, compra al cruzar 30, vende en 70, solo sobre la media de 200</td><td>206</td><td>80,6 %</td><td>3,36</td><td>9/10</td><td>37,5 % (130,8 %)</td><td>0,145 (0,324)</td><td>5 de 7 · fallan: C6, C7</td></tr></tbody></table></div><p><b>Lectura honesta:</b> el bot acierta mucho (la mayoría de sus operaciones gana) y el patrón se repitió en activos nuevos, pero <b>en 6 de 6 configuraciones la relación retorno/caída fue peor que la de comprar y mantener, y en 6 de 6 el retorno mediano también fue menor</b>. Ninguna configuración cumplió todos los criterios previstos. Por eso, <b>si usas dinero real, empieza con muy poco</b> y solo con dinero que puedas perder: ningún resultado está garantizado.</p><details><summary>Qué significan los criterios</summary><ul><li><b>C1</b>: profit factor ≥ 1,5</li><li><b>C2</b>: esperanza por operación &gt; 0</li><li><b>C3</b>: aciertos ≥ 60 %</li><li><b>C4</b>: al menos 100 operaciones</li><li><b>C5</b>: al menos 7 de 10 ETFs en positivo</li><li><b>C6</b>: relación retorno/caída mediana ≥ la de comprar y mantener</li><li><b>C7</b>: caída máxima mediana ≤ 50 % de la de comprar y mantener</li></ul></details><p class='mut'>Fuente: resultados de los exámenes finales del protocolo de investigación (docs/RESEARCH_PROTOCOL.md del repositorio).</p></div>
+<div class="box"><p>Antes de poner el bot en marcha se probó con <b>datos que nunca se habían usado para desarrollarlo</b>, una sola vez por examen y con criterios fijados de antemano. Esto es lo que salió, sin retocar:</p><h3>Examen 1: 10 ETFs que no se habían usado para desarrollar (2019 – nov 2026)</h3><div class='tw'><table><thead><tr><th scope='col'>Configuración</th><th scope='col'>Operaciones</th><th scope='col'>Aciertos</th><th scope='col'>Profit factor</th><th scope='col'>ETFs en positivo</th><th scope='col'>Retorno mediano (comprar y mantener)</th><th scope='col'>Retorno/caída (comprar y mantener)</th><th scope='col'>Criterios cumplidos</th></tr></thead><tbody><tr><td>RSI de 7 días, compra al cruzar 30, vende en 70, solo sobre la media de 200</td><td class='num'>185</td><td class='num'>77,8 %</td><td class='num'>2,69</td><td class='num'>9/10</td><td class='num'>20,5 % (148,8 %)</td><td class='num'>0,098 (0,326)</td><td>5 de 6 · fallan: C6</td></tr><tr><td>RSI de 14 días, compra al cruzar 30, vende en 70</td><td class='num'>62</td><td class='num'>80,6 %</td><td class='num'>4,11</td><td class='num'>9/10</td><td class='num'>33,9 % (148,8 %)</td><td class='num'>0,115 (0,326)</td><td>4 de 6 · fallan: C4, C6</td></tr><tr><td>bollinger_pullback num_std=2, period=10, trend=200</td><td class='num'>340</td><td class='num'>67,9 %</td><td class='num'>1,43</td><td class='num'>9/10</td><td class='num'>10,0 % (148,8 %)</td><td class='num'>0,093 (0,326)</td><td>4 de 6 · fallan: C1, C6</td></tr></tbody></table></div><h3>Examen 2: otros 10 ETFs nuevos, con controles de riesgo (2019 – nov 2026)</h3><div class='tw'><table><thead><tr><th scope='col'>Configuración</th><th scope='col'>Operaciones</th><th scope='col'>Aciertos</th><th scope='col'>Profit factor</th><th scope='col'>ETFs en positivo</th><th scope='col'>Retorno mediano (comprar y mantener)</th><th scope='col'>Retorno/caída (comprar y mantener)</th><th scope='col'>Criterios cumplidos</th></tr></thead><tbody><tr><td>RSI de 7 días, compra al cruzar 30, vende en 70, solo sobre la media de 200, sale si el precio cae bajo esa media</td><td class='num'>232</td><td class='num'>59,5 %</td><td class='num'>1,60</td><td class='num'>7/10</td><td class='num'>20,8 % (130,8 %)</td><td class='num'>0,153 (0,324)</td><td>5 de 7 · fallan: C3, C6</td></tr><tr><td>RSI de 7 días, compra al cruzar 30, vende en 70, solo sobre la media de 200, sale si el precio cae bajo esa media, tamaño por volatilidad 10 %</td><td class='num'>232</td><td class='num'>59,5 %</td><td class='num'>1,54</td><td class='num'>7/10</td><td class='num'>10,5 % (130,8 %)</td><td class='num'>0,146 (0,324)</td><td>5 de 7 · fallan: C3, C6</td></tr><tr><td>RSI de 7 días, compra al cruzar 30, vende en 70, solo sobre la media de 200</td><td class='num'>206</td><td class='num'>80,6 %</td><td class='num'>3,36</td><td class='num'>9/10</td><td class='num'>37,5 % (130,8 %)</td><td class='num'>0,145 (0,324)</td><td>5 de 7 · fallan: C6, C7</td></tr></tbody></table></div><p><b>Lectura honesta:</b> el bot acierta mucho (la mayoría de sus operaciones gana) y el patrón se repitió en activos nuevos, pero <b>en 6 de 6 configuraciones la relación retorno/caída fue peor que la de comprar y mantener, y en 6 de 6 el retorno mediano también fue menor</b>. Ninguna configuración cumplió todos los criterios previstos. Por eso, <b>si usas dinero real, empieza con muy poco</b> y solo con dinero que puedas perder: ningún resultado está garantizado.</p><details><summary>Qué significan los criterios</summary><ul><li><b>C1</b>: profit factor ≥ 1,5</li><li><b>C2</b>: esperanza por operación &gt; 0</li><li><b>C3</b>: aciertos ≥ 60 %</li><li><b>C4</b>: al menos 100 operaciones</li><li><b>C5</b>: al menos 7 de 10 ETFs en positivo</li><li><b>C6</b>: relación retorno/caída mediana ≥ la de comprar y mantener</li><li><b>C7</b>: caída máxima mediana ≤ 50 % de la de comprar y mantener</li></ul></details><p class='mut'>Fuente: resultados de los exámenes finales del protocolo de investigación (docs/RESEARCH_PROTOCOL.md del repositorio).</p></div>
 </main>
 <footer class="legal">Actualizado: 2026-12-01 · No es asesoramiento financiero. Los resultados pasados no garantizan resultados futuros.</footer>
 </div>
@@ -85,7 +301,8 @@ svg text{font-family:system-ui,sans-serif}
 <script>(function () {
   "use strict";
   var D = JSON.parse(document.getElementById("data").textContent);
-  var UP = "#26a69a", DOWN = "#ef5350", GRID = "#2a2e39", TXT = "#d1d4dc", ORANGE = "#ff9800", MUT = "#8a90a2";
+  // Paleta ARCEUS (design-tokens.css): sube = menta, baja = coral, media = texto-2, RSI = acento violeta.
+  var UP = "#4ee3a4", DOWN = "#ff7d86", GRID = "#232a3d", TXT = "#eef0f6", SMA = "#b4bccf", MUT = "#8993ab", ACC = "#9a8cff", LINE2 = "#34405c";
   var NF = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   var MON = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   var DAYS = { "1M": 31, "3M": 92, "6M": 183, "1A": 366 };
@@ -157,7 +374,7 @@ svg text{font-family:system-ui,sans-serif}
     niceTicks(lo, hi, 4).forEach(function (t) { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="' + GRID + '"/><text x="' + (W - R + 6) + '" y="' + (y(t) + 4) + '" fill="' + MUT + '" font-size="11">' + NF.format(t) + "</text>"; });
     var a = [], b = [];
     cv.forEach(function (p, i) { a.push(x(i) + "," + y(p[1] * kk)); b.push(x(i) + "," + y(p[2] * kk)); });
-    s += '<polyline fill="none" stroke="#8a90a2" stroke-width="1.6" stroke-dasharray="6 4" points="' + b.join(" ") + '"/>';
+    s += '<polyline fill="none" stroke="' + MUT + '" stroke-width="1.6" stroke-dasharray="6 4" points="' + b.join(" ") + '"/>';
     s += '<polyline fill="none" stroke="' + UP + '" stroke-width="2.2" points="' + a.join(" ") + '"/>';
     s += '<text x="' + L + '" y="' + (H - 6) + '" fill="' + MUT + '" font-size="11">' + fdate(cv[0][0]) + '</text><text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end" fill="' + MUT + '" font-size="11">' + fdate(cv[n - 1][0]) + "</text>";
     s += '<line class="cross" y1="' + T + '" y2="' + (H - B) + '" stroke="' + MUT + '" style="display:none"/></svg>';
@@ -191,10 +408,10 @@ svg text{font-family:system-ui,sans-serif}
       s += '<line x1="' + x(j) + '" x2="' + x(j) + '" y1="' + y(S.h[gi]) + '" y2="' + y(S.l[gi]) + '" stroke="' + c + '"/><rect x="' + (x(j) - cw / 2) + '" y="' + Math.min(yo, yc) + '" width="' + cw + '" height="' + Math.max(1, Math.abs(yo - yc)) + '" fill="' + c + '"/>';
     });
     var pts = []; idx.forEach(function (gi, j) { if (S.sma[gi] != null) pts.push(x(j) + "," + y(S.sma[gi])); });
-    if (pts.length > 1) s += '<polyline fill="none" stroke="' + ORANGE + '" stroke-width="1.6" points="' + pts.join(" ") + '"/>';
+    if (pts.length > 1) s += '<polyline fill="none" stroke="' + SMA + '" stroke-width="1.6" points="' + pts.join(" ") + '"/>';
     (ch.conn || []).forEach(function (c) { s += '<line x1="' + x(jOf(c[0])) + '" y1="' + y(c[1]) + '" x2="' + x(jOf(c[2])) + '" y2="' + y(c[3]) + '" stroke="' + (c[4] ? UP : DOWN) + '" stroke-width="1.3"/>'; });
     (ch.open || []).forEach(function (o) {
-      var j0 = jOf(o[0]); s += '<line x1="' + x(j0) + '" x2="' + x(n - 1) + '" y1="' + y(o[2]) + '" y2="' + y(o[2]) + '" stroke="#e0e0e0" stroke-dasharray="6 4"/><text x="' + x(n - 1) + '" y="' + (y(o[2]) - 6) + '" text-anchor="end" fill="#e0e0e0" font-size="12" font-weight="700">Abierta ' + signed(o[4], "%") + "</text>";
+      var j0 = jOf(o[0]); s += '<line x1="' + x(j0) + '" x2="' + x(n - 1) + '" y1="' + y(o[2]) + '" y2="' + y(o[2]) + '" stroke="' + TXT + '" stroke-dasharray="6 4"/><text x="' + x(n - 1) + '" y="' + (y(o[2]) - 6) + '" text-anchor="end" fill="' + TXT + '" font-size="12" font-weight="700">Abierta ' + signed(o[4], "%") + "</text>";
     });
     var kk = k();
     (ch.m || []).forEach(function (mk) {
@@ -205,17 +422,17 @@ svg text{font-family:system-ui,sans-serif}
       if (buy) { var yy = y(S.l[gi]) + 14; s += '<path d="M' + px + "," + (yy - 7) + " L" + (px - 6) + "," + (yy + 5) + " L" + (px + 6) + "," + (yy + 5) + ' Z" fill="' + UP + '"/><text x="' + px + '" y="' + (yy + 19) + '" text-anchor="' + anchor + '" fill="' + UP + '" font-size="11" font-weight="700">' + label + "</text>"; }
       else { var y2 = y(S.h[gi]) - 14; s += '<path d="M' + px + "," + (y2 + 7) + " L" + (px - 6) + "," + (y2 - 5) + " L" + (px + 6) + "," + (y2 - 5) + ' Z" fill="' + DOWN + '"/><text x="' + px + '" y="' + (y2 - 11) + '" text-anchor="' + anchor + '" fill="' + col + '" font-size="11" font-weight="700">' + label + "</text>"; }
     });
-    if (mode === "live" && m.start >= S.d[idx[0]] && m.start <= last) { var js = jOf(m.start); s += '<line x1="' + x(js) + '" x2="' + x(js) + '" y1="' + PT + '" y2="' + (PT + PH) + '" stroke="#b0b8c8" stroke-dasharray="4 4"/><text x="' + (x(js) + 4) + '" y="' + (PT + 14) + '" fill="#b0b8c8" font-size="11">Inicio en vivo 1 dic 2026</text>'; }
+    if (mode === "live" && m.start >= S.d[idx[0]] && m.start <= last) { var js = jOf(m.start); s += '<line x1="' + x(js) + '" x2="' + x(js) + '" y1="' + PT + '" y2="' + (PT + PH) + '" stroke="' + SMA + '" stroke-dasharray="4 4"/><text x="' + (x(js) + 4) + '" y="' + (PT + 14) + '" fill="' + SMA + '" font-size="11">Inicio en vivo 1 dic 2026</text>'; }
     s += "</g>";
-    s += '<text x="' + (L + 6) + '" y="' + (PT + 13) + '" fill="' + ORANGE + '" font-size="11">Media 200 (filtro de tendencia)</text>';
+    s += '<text x="' + (L + 6) + '" y="' + (PT + 13) + '" fill="' + SMA + '" font-size="11">Media 200 (filtro de tendencia)</text>';
     // RSI panel
     function yr(v) { return RT + (100 - v) / 100 * RH; }
-    s += '<rect x="' + L + '" y="' + yr(70) + '" width="' + (W - L - R) + '" height="' + (yr(30) - yr(70)) + '" fill="#7e57c2" fill-opacity=".1"/>';
-    [30, 70].forEach(function (v) { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yr(v) + '" y2="' + yr(v) + '" stroke="#787b86" stroke-dasharray="4 4"/><text x="' + (W - R + 5) + '" y="' + (yr(v) + 4) + '" fill="' + MUT + '" font-size="11">' + v + "</text>"; });
-    s += '<text x="' + (L + 4) + '" y="' + (yr(70) - 3) + '" fill="#9aa0ad" font-size="10">70 sobrecompra → zona de venta</text><text x="' + (L + 4) + '" y="' + (yr(30) - 3) + '" fill="#9aa0ad" font-size="10">30 sobreventa → zona de compra</text>';
+    s += '<rect x="' + L + '" y="' + yr(70) + '" width="' + (W - L - R) + '" height="' + (yr(30) - yr(70)) + '" fill="' + ACC + '" fill-opacity=".1"/>';
+    [30, 70].forEach(function (v) { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yr(v) + '" y2="' + yr(v) + '" stroke="' + LINE2 + '" stroke-dasharray="4 4"/><text x="' + (W - R + 5) + '" y="' + (yr(v) + 4) + '" fill="' + MUT + '" font-size="11">' + v + "</text>"; });
+    s += '<text x="' + (L + 4) + '" y="' + (yr(70) - 3) + '" fill="' + MUT + '" font-size="10">70 sobrecompra → zona de venta</text><text x="' + (L + 4) + '" y="' + (yr(30) - 3) + '" fill="' + MUT + '" font-size="10">30 sobreventa → zona de compra</text>';
     var rp = []; idx.forEach(function (gi, j) { if (S.rsi[gi] != null) rp.push(x(j) + "," + yr(S.rsi[gi])); });
-    if (rp.length > 1) s += '<polyline fill="none" stroke="#ab47bc" stroke-width="1.5" points="' + rp.join(" ") + '"/>';
-    s += '<text x="' + (W - R + 5) + '" y="' + (RT + 10) + '" fill="#ab47bc" font-size="10">RSI(7)</text>';
+    if (rp.length > 1) s += '<polyline fill="none" stroke="' + ACC + '" stroke-width="1.5" points="' + rp.join(" ") + '"/>';
+    s += '<text x="' + (W - R + 5) + '" y="' + (RT + 10) + '" fill="' + ACC + '" font-size="10">RSI(7)</text>';
     // volume
     var vm = 0; idx.forEach(function (gi) { vm = Math.max(vm, S.v[gi]); });
     idx.forEach(function (gi, j) { var hh = vm ? S.v[gi] / vm * VH : 0; s += '<rect x="' + (x(j) - cw / 2) + '" y="' + (VT + VH - hh) + '" width="' + cw + '" height="' + hh + '" fill="' + (S.c[gi] >= S.o[gi] ? UP : DOWN) + '" fill-opacity=".45"/>'; });
@@ -240,8 +457,11 @@ svg text{font-family:system-ui,sans-serif}
   // ---------------------------------------------------------------- tables / text
   function tomorrow(mode) {
     var t = D.modes[mode].tomorrow, kk = k();
-    if (!t.length) return '<div class="box">Nada por ahora — esperando una oportunidad.</div>';
-    return '<div class="box go">' + t.map(function (o) { return "<b>" + (o.side === "BUY" ? "Comprar" : "Vender") + " " + esc(o.symbol) + " en la apertura</b> (unos " + NF.format(o.unit * kk) + " $)"; }).join("<br>") + "</div>";
+    if (!t.length) return '<div class="box go"><div class="go-row"><span class="badge badge--none">NADA</span><span>Nada por ahora — esperando una oportunidad.</span></div></div>';
+    return '<div class="box go">' + t.map(function (o) {
+      var buy = o.side === "BUY";
+      return '<div class="go-row"><span class="badge ' + (buy ? "badge--buy" : "badge--sell") + '">' + (buy ? "COMPRAR" : "VENDER") + "</span><b>" + esc(o.symbol) + " en la apertura</b><span>(unos <span class=\"num\">" + NF.format(o.unit * kk) + " $</span>)</span></div>";
+    }).join("") + "</div>";
   }
   function opsTable(mode) {
     var tr = D.modes[mode].trades, kk = k();
@@ -252,7 +472,8 @@ svg text{font-family:system-ui,sans-serif}
     var h = '<div class="tw"><table><caption class="sr">Operaciones, la más reciente arriba</caption><thead><tr><th scope="col">Fecha compra</th><th scope="col">Fecha venta</th><th scope="col">ETF</th><th scope="col">Compra</th><th scope="col">Venta</th><th scope="col">Resultado $</th><th scope="col">Resultado %</th><th scope="col">Días</th></tr></thead><tbody>';
     tr.forEach(function (t) {
       var r = t.resultado * kk;
-      h += "<tr><td>" + t.entrada + "</td><td>" + (t.salida || "abierta") + "</td><td>" + esc(t.etf) + "</td><td>" + NF.format(t.precio_compra) + "</td><td>" + NF.format(t.precio_venta) + '</td><td class="' + cls(t.resultado) + '">' + signed(r) + '</td><td class="' + cls(t.resultado) + '">' + signed(t.porcentaje, " %") + "</td><td>" + t.dias + "</td></tr>";
+      var c = cls(t.resultado);
+      h += '<tr><td class="num">' + t.entrada + '</td><td class="num">' + (t.salida || "abierta") + "</td><td>" + esc(t.etf) + '</td><td class="num">' + NF.format(t.precio_compra) + '</td><td class="num">' + NF.format(t.precio_venta) + '</td><td class="' + c + '">' + signed(r) + '</td><td class="' + c + '">' + signed(t.porcentaje, " %") + '</td><td class="num">' + t.dias + "</td></tr>";
     });
     return h + '</tbody></table></div><p class="mut">Más reciente arriba. «abierta» = todavía no se ha vendido; su resultado es el valor actual.</p>';
   }

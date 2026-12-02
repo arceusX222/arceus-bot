@@ -25,7 +25,7 @@ async function loadMembers() {
     body.appendChild(h("tr", null,
       h("td", null, m.email || m.id), h("td", null, fmtDate(m.createdAt)),
       h("td", { class: m.active ? "up" : "mut" }, m.active ? "Activo" : "Pendiente"),
-      h("td", null, h("button", { type: "button", class: "btn alt", onclick: async function () {
+      h("td", null, h("button", { type: "button", class: "btn btn--ghost btn--sm", onclick: async function () {
         try { await updateDoc(doc(fb.db, "members", m.id), { active: !m.active }); await loadMembers(); } catch (e) { say(authMessage(e)); }
       } }, m.active ? "Desactivar" : "Activar"))));
   });
@@ -60,8 +60,8 @@ async function loadContent() {
       h("td", null, String(c.order)), h("td", null, c.kind || ""), h("td", null, c.title || ""),
       h("td", { class: c.published ? "up" : "mut" }, c.published ? "Publicado" : "Borrador"),
       h("td", null,
-        h("button", { type: "button", class: "btn alt", onclick: function () { fillForm(d.id, c); window.scrollTo(0, $("editor").offsetTop); } }, "Editar"), " ",
-        h("button", { type: "button", class: "btn danger", onclick: async function () {
+        h("button", { type: "button", class: "btn btn--ghost btn--sm", onclick: function () { fillForm(d.id, c); window.scrollTo(0, $("editor").offsetTop); } }, "Editar"), " ",
+        h("button", { type: "button", class: "btn btn--danger btn--sm", onclick: async function () {
           if (!confirm("¿Eliminar «" + (c.title || d.id) + "»?")) return;
           try { await deleteDoc(doc(fb.db, "content", d.id)); await loadContent(); } catch (e) { say(authMessage(e)); }
         } }, "Eliminar"))));

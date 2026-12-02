@@ -97,3 +97,38 @@ export function redeemMessage(status) {
     default: return "No se pudo canjear el código ahora mismo. Prueba en unos minutos.";
   }
 }
+
+// Daily alert ("alerta-hoy"): structured action (BUY/SELL/HOLD/NONE) -> badge class + Spanish label.
+// Falls back to the Spanish action word in the title for older documents; unknown -> null.
+const SIGNALS = {
+  BUY: { cls: "badge--buy", label: "COMPRAR" },
+  SELL: { cls: "badge--sell", label: "VENDER" },
+  HOLD: { cls: "badge--hold", label: "MANTENER" },
+  NONE: { cls: "badge--none", label: "NADA" }
+};
+export function alertSignal(doc) {
+  const a = doc && typeof doc.action === "string" ? doc.action.toUpperCase() : "";
+  if (SIGNALS[a]) return SIGNALS[a];
+  const t = doc && typeof doc.title === "string" ? doc.title.toUpperCase() : "";
+  const m = t.match(/\b(COMPRAR|VENDER|MANTENER|NADA)\b/);
+  if (!m) return null;
+  return { COMPRAR: SIGNALS.BUY, VENDER: SIGNALS.SELL, MANTENER: SIGNALS.HOLD, NADA: SIGNALS.NONE }[m[1]];
+}
+
+// True for the daily-alert document (id "alerta-hoy" or a notice that carries a structured action).
+export function isDailyAlert(doc) {
+  if (!doc) return false;
+  return doc.id === "alerta-hoy" || (doc.kind === "aviso" && typeof doc.action === "string" && !!SIGNALS[doc.action.toUpperCase()]);
+}
+
+// "2026-12-03" -> "jueves 3 de diciembre de 2026" (null if not a valid ISO date). Pure, no Intl needed.
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+export function formatSessionDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso == null ? "" : iso));
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return DIAS[dt.getUTCDay()] + " " + d + " de " + MESES[mo - 1] + " de " + y;
+}
