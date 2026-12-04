@@ -116,6 +116,53 @@ export function alertSignal(doc) {
   return { COMPRAR: SIGNALS.BUY, VENDER: SIGNALS.SELL, MANTENER: SIGNALS.HOLD, NADA: SIGNALS.NONE }[m[1]];
 }
 
+// ONE source of truth for the daily alert: doc.action (BUY / SELL / HOLD / NONE). The visible title is rebuilt from it,
+// and the Markdown body (and the broker panel) are shown only if every action the document declares elsewhere —
+// body heading "# NADA SPY", "Acción del modelo: NADA." and the stored title — is that same one. Anything else
+// (missing action, body without a declared action, any disagreement) => ok:false: show a warning, never a signal.
+const WORD_TO_CODE = { COMPRAR: "BUY", VENDER: "SELL", MANTENER: "HOLD", NADA: "NONE" };
+const WORDS = "(COMPRAR|VENDER|MANTENER|NADA)";
+export function declaredActions(doc) {
+  const out = [];
+  const body = doc && typeof doc.body === "string" ? doc.body : "";
+  const head = body.split("\n").find(function (l) { return l.trim() !== ""; }) || "";
+  const hm = new RegExp("^#\\s+" + WORDS + "\\b", "i").exec(head.trim());
+  if (hm) out.push(WORD_TO_CODE[hm[1].toUpperCase()]);
+  const re = new RegExp("Acci[oó]n del modelo:\\s*\\**\\s*" + WORDS + "\\b", "gi");
+  let m;
+  while ((m = re.exec(body)) !== null) out.push(WORD_TO_CODE[m[1].toUpperCase()]);
+  const bodyHasAction = out.length > 0;
+  const tm = doc && typeof doc.title === "string" ? new RegExp("\\b" + WORDS + "\\b", "i").exec(doc.title) : null;
+  if (tm) out.push(WORD_TO_CODE[tm[1].toUpperCase()]);
+  return { codes: out, bodyHasAction: bodyHasAction };
+}
+export const ALERT_MISMATCH_MESSAGE = "Esta alerta no se puede mostrar: su texto no coincide con su señal. No operes con ella y avisa al administrador.";
+export function dailyAlertView(doc) {
+  const code = doc && typeof doc.action === "string" ? doc.action.toUpperCase() : "";
+  if (!SIGNALS[code]) return { ok: false, code: null, sig: null, title: "Alerta del día", reason: "no-action" };
+  const sig = SIGNALS[code];
+  const sym = doc.symbol ? String(doc.symbol) : "";
+  const title = "Señal del modelo: " + sig.label + (sym ? " " + sym : "");
+  const d = declaredActions(doc);
+  if (!d.bodyHasAction) return { ok: false, code: code, sig: null, title: "Alerta del día", reason: "body-undeclared" };
+  const bad = d.codes.filter(function (c) { return c !== code; });
+  if (bad.length) return { ok: false, code: code, sig: null, title: "Alerta del día", reason: "mismatch" };
+  return { ok: true, code: code, sig: sig, title: title, reason: null };
+}
+
+// The daily lesson (content/leccion-hoy) is shown only if it tells the SAME story as the alert: the alert itself is
+// consistent, the lesson is consistent on its own (same declared-action checks) and both share action and session date.
+export const LESSON_ID = "leccion-hoy";
+export function lessonView(lesson, alertDoc) {
+  if (!lesson || lesson.id !== LESSON_ID) return { ok: false, reason: "no-lesson" };
+  const a = dailyAlertView(alertDoc), l = dailyAlertView(lesson);
+  if (!a.ok) return { ok: false, reason: "alert-not-ok" };
+  if (!l.ok) return { ok: false, reason: "lesson-" + l.reason };
+  if (l.code !== a.code) return { ok: false, reason: "action-differs" };
+  if (!alertDoc.alertDate || lesson.alertDate !== alertDoc.alertDate) return { ok: false, reason: "date-differs" };
+  return { ok: true, reason: null, code: l.code };
+}
+
 // True for the daily-alert document (id "alerta-hoy" or a notice that carries a structured action).
 export function isDailyAlert(doc) {
   if (!doc) return false;
@@ -256,4 +303,53 @@ export function embedFingerprint(text, hex) {
 export async function memberFingerprint(uid, cryptoObj) {
   const buf = await cryptoObj.subtle.digest("SHA-256", new TextEncoder().encode(String(uid)));
   return Array.from(new Uint8Array(buf).slice(0, 4)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+}
+
+// ---- Data freshness (same rule as the public page) ----------------------------------------------
+// Pure: `now` is a Date passed by the caller, so tests use fixed dates. Times are New York (market) times.
+function nyParts(date) {
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const o = {};
+  f.formatToParts(date).forEach(function (p) { o[p.type] = p.value; });
+  return { y: +o.year, mo: +o.month, d: +o.day, min: (+o.hour) * 60 + (+o.minute) };
+}
+function isoOf(y, mo, d) { return String(y).padStart(4, "0") + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0"); }
+
+// Last weekday (Mon-Fri) whose close is already processed: today if it is a weekday and it is >= 17:30 in New York,
+// otherwise the previous weekday. Returns "YYYY-MM-DD". Holidays are not modelled on purpose.
+export function expectedLastBar(now) {
+  const p = nyParts(now instanceof Date ? now : new Date(now));
+  const t = new Date(Date.UTC(p.y, p.mo - 1, p.d));
+  const dow = t.getUTCDay();
+  if (!(dow >= 1 && dow <= 5 && p.min >= 17 * 60 + 30)) {
+    do { t.setUTCDate(t.getUTCDate() - 1); } while (t.getUTCDay() === 0 || t.getUTCDay() === 6);
+  }
+  return isoOf(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+}
+
+// Accepts "YYYY-MM-DD[...]", a Date, a Firestore Timestamp ({toDate}/{seconds}); returns "YYYY-MM-DD" or null.
+function toIsoDay(v) {
+  if (v == null || v === "") return null;
+  if (typeof v === "string") { const m = /^(\d{4}-\d{2}-\d{2})/.exec(v); return m && formatSessionDate(m[1]) ? m[1] : null; }
+  let dt = null;
+  if (v instanceof Date) dt = v;
+  else if (typeof v.toDate === "function") { try { dt = v.toDate(); } catch (e) { dt = null; } }
+  else if (typeof v.seconds === "number") dt = new Date(v.seconds * 1000);
+  if (!dt || isNaN(dt)) return null;
+  const p = nyParts(dt);
+  return isoOf(p.y, p.mo, p.d);
+}
+
+// -> { state: "ok" | "late", text, lastBar, expected } or null when there is no usable date.
+export function freshness(lastBar, now) {
+  const iso = toIsoDay(lastBar);
+  if (!iso) return null;
+  const expected = expectedLastBar(now);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  const dow = DIAS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  const day = dow + " " + (+m[3]) + " de " + MESES[+m[2] - 1];
+  return iso >= expected
+    ? { state: "ok", text: "Datos al cierre del " + day, lastBar: iso, expected: expected }
+    : { state: "late", text: "Datos con retraso: la última actualización es del " + day + ".", lastBar: iso, expected: expected };
 }

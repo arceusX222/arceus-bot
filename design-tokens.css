@@ -1,6 +1,6 @@
 /* ARCEUS design system v2 "Obsidiana": OLED + vidrio + luz ambiental + profundidad 3D.
    Sin frameworks, autocontenido. Compatible con los nombres de clase de v1. */
-@import url("https://fonts.googleapis.com/css2?family=Unbounded:wght@400..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+/* Fuentes: se cargan con <link> + preconnect en cada página (display=swap) */
 
 :root {
   color-scheme: dark;

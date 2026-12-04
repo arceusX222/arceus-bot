@@ -5,14 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex">
+<meta name="description" content="Administración privada de la zona de miembros de ARCEUS AI TRADING.">
 <title>Administración — ARCEUS AI TRADING</title>
+<link rel="icon" type="image/png" href="logo-256.png">
+<link rel="preload" as="font" type="font/woff2" href="fonts/unbounded-latin-wght-normal.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fonts/instrument-sans-latin-wght-normal.woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="design-tokens.css">
 <link rel="stylesheet" href="members.css">
 </head>
 <body>
 <div class="ambient" aria-hidden="true"></div>
-<div class="container">
-<p><a class="back" href="miembros.html">← Zona de miembros</a></p>
+<main class="container">
+<p><a class="back" href="miembros.html">Volver a la zona de miembros</a></p>
 <h1>Administración</h1>
 <p id="msg" class="msg" role="status" aria-live="polite"></p>
 
@@ -37,11 +42,11 @@
 <div class="row"><span class="mut">Sesión: <span id="who"></span></span><button class="btn btn--ghost btn--sm" type="button" id="btn-logout">Salir</button></div>
 
 <h2>Miembros</h2>
-<div class="tw"><table><caption>Pulsa Activar para dar acceso al contenido.</caption>
+<div class="tw tw--scroll" tabindex="0" role="region" aria-label="Lista de miembros"><table><caption>Pulsa Activar para dar acceso al contenido.</caption>
 <thead><tr><th scope="col">Correo</th><th scope="col">Alta</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead>
 <tbody id="members-body"></tbody></table></div>
 
-<div class="box"><b>Dispositivos y auditoría</b>
+<div class="box"><h3 style="margin-top:0">Dispositivos y auditoría</h3>
 <p class="mut">Para «Resetear dispositivo», ver dispositivos, cuentas sospechosas, suspender cuentas y la auditoría, usa el panel de la tienda: <code>https://arceus-store.onrender.com/admin</code> (cópiala en una pestaña nueva). No se hace desde esta página a propósito: exigiría poner la contraseña de administración de la tienda en un navegador.</p></div>
 
 <h2>Detectar filtraciones</h2>
@@ -51,7 +56,7 @@
 <p class="msg" id="fp-result" role="status" aria-live="polite"></p></div>
 
 <h2>Contenido</h2>
-<div class="tw"><table>
+<div class="tw tw--scroll" tabindex="0" role="region" aria-label="Lista de contenido"><table>
 <thead><tr><th scope="col">Orden</th><th scope="col">Tipo</th><th scope="col">Título</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
 <tbody id="content-list"></tbody></table></div>
 <button class="btn btn--ghost" type="button" id="btn-seed">Importar contenido (archivo .json)</button><input type="file" id="seed-file" accept=".json,application/json" hidden>
@@ -74,7 +79,7 @@
 <div id="preview"></div>
 </section>
 <footer class="legal">No es asesoramiento financiero. Los resultados pasados no garantizan resultados futuros.</footer>
-</div>
+</main>
 <script src="fx.js" defer></script>
 <script type="module" src="admin.js"></script>
 </body>

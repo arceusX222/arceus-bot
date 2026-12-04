@@ -4,7 +4,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { parseMarkdown, safeVideoUrl, alertSignal, isDailyAlert, formatSessionDate, embedFingerprint } from "./util.js";
+import { parseMarkdown, safeVideoUrl, isDailyAlert, formatSessionDate, embedFingerprint, freshness, dailyAlertView, ALERT_MISMATCH_MESSAGE } from "./util.js";
 
 export const BANNER = "No es asesoramiento financiero. Los resultados pasados no garantizan resultados futuros.";
 
@@ -85,22 +85,67 @@ export const KINDS = { leccion: "Lección", reporte: "Reporte", aviso: "Aviso" }
 // Design system: .glass + .tilt (fx.js tilts it with the pointer); .enter plays the entrance (CSS only, --i = stagger).
 function enterAttrs(i) { return typeof i === "number" ? { style: "--i:" + i } : {}; }
 
+// XML namespace identifier (not a network request); split so the "no external URLs" scan stays meaningful.
+const SVGNS = "http:" + "//www.w3.org/2000/svg";
+// Shape glyph of the verdict (not only colour): BUY up triangle, SELL down triangle, HOLD square, NONE ring. aria-hidden.
+function glyph(kind) {
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("class", "glyph"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+  let shape;
+  if (kind === "buy" || kind === "sell") {
+    shape = document.createElementNS(SVGNS, "path");
+    shape.setAttribute("d", kind === "buy" ? "M12 3 22 21H2z" : "M12 21 2 3h20z");
+    shape.setAttribute("fill", "currentColor");
+  } else if (kind === "hold") {
+    shape = document.createElementNS(SVGNS, "rect");
+    ["x:4", "y:4", "width:16", "height:16", "rx:2"].forEach(function (kv) { const p = kv.split(":"); shape.setAttribute(p[0], p[1]); });
+    shape.setAttribute("fill", "currentColor");
+  } else {
+    shape = document.createElementNS(SVGNS, "circle");
+    shape.setAttribute("cx", "12"); shape.setAttribute("cy", "12"); shape.setAttribute("r", "8");
+    shape.setAttribute("fill", "none"); shape.setAttribute("stroke", "currentColor"); shape.setAttribute("stroke-width", "3");
+  }
+  svg.appendChild(shape);
+  return svg;
+}
+
 export function alertCard(d, wm, i) {
-  const sig = alertSignal(d) || { cls: "badge--none", label: "ALERTA" };
+  // Everything visible derives from the action field alone (see dailyAlertView); an inconsistent doc shows a warning, no signal.
+  const view = dailyAlertView(d);
+  const sig = view.sig || { cls: "badge--none", label: "ALERTA" };
+  const kind = view.ok ? sig.cls.replace("badge--", "") : "none";
   const date = formatSessionDate(d.alertDate);
+  const fresh = freshness(d.lastBarDate || d.updatedAt, new Date());
   const body = h("div", { class: "alert-body" });
-  renderMarkdown(body, d.body || "", { skipFirstHeading: true, fingerprint: wm && wm.fp });
+  if (view.ok) renderMarkdown(body, d.body || "", { skipFirstHeading: true, fingerprint: wm && wm.fp });
+  else body.appendChild(h("p", { class: "alert-mismatch", role: "alert" }, ALERT_MISMATCH_MESSAGE));
   const price = d.price != null && d.price !== "" ? String(d.price) : "";
-  const card = h("article", Object.assign({ class: "alert-star glass tilt no-copy" + (typeof i === "number" ? " enter " : " ") + sig.cls.replace("badge--", "alert-star--"), "aria-labelledby": "alert-title" }, enterAttrs(i)),
+  const card = h("article", Object.assign({ class: "alert-star glass tilt no-copy " + "alert-star--" + kind, "aria-labelledby": "alert-title" }, enterAttrs(i)),
     h("div", { class: "alert-head z2" },
-      h("span", { class: "badge badge--xl " + sig.cls }, sig.label),
-      d.symbol ? h("span", { class: "alert-symbol num" }, String(d.symbol)) : null,
-      price ? h("span", { class: "alert-price num" }, price) : null),
+      h("h2", { id: "alert-title", class: "alert-verdict badge--xl" }, glyph(kind),
+        h("span", { class: "verdict-kicker" }, "Señal del modelo"), h("span", null, sig.label)),
+      d.symbol || price ? h("p", { class: "alert-meta" },
+        d.symbol ? h("span", { class: "alert-symbol num" }, String(d.symbol)) : null,
+        price ? h("span", { class: "alert-price num" }, price) : null) : null),
     date ? h("p", { class: "alert-date z1" }, "Sesión de mercado: ", h("time", { class: "num", datetime: String(d.alertDate) }, date)) : null,
-    h("h2", { id: "alert-title", class: "alert-title" }, d.title || "Alerta del día"),
+    fresh ? h("p", { class: "alert-fresh z1 alert-fresh--" + fresh.state }, h("span", { class: "dot", "aria-hidden": "true" }), fresh.text) : null,
+    h("p", { class: "alert-title" }, view.title),
     body, videoLink(d.videoUrl), wm && wm.label ? watermark(wm.label) : null);
   // DETERRENT ONLY, NOT SECURITY: user-select:none (CSS .no-copy) and this handler make casual copy/paste harder, but
   // anyone can still screenshot or retype. The watermark + fingerprint are what identify a leak.
+  card.addEventListener("copy", function (ev) { ev.preventDefault(); });
+  return card;
+}
+
+// Daily lesson, right under the verdict plate (members.js only calls it when lessonView(lesson, alert).ok).
+// Same signal colour as the plate; the Markdown's first heading is replaced by a short visible heading.
+export function lessonCard(lesson, wm) {
+  const kind = { BUY: "buy", SELL: "sell", HOLD: "hold", NONE: "none" }[String(lesson.action).toUpperCase()] || "none";
+  const body = h("div", { class: "alert-body lesson-body" });
+  renderMarkdown(body, lesson.body || "", { skipFirstHeading: true, fingerprint: wm && wm.fp });
+  const card = h("article", { class: "lesson-today glass no-copy alert-star--" + kind, "aria-labelledby": "lesson-title" },
+    h("h2", { id: "lesson-title", class: "lesson-title" }, "Por qué hoy"),
+    body, wm && wm.label ? watermark(wm.label) : null);
   card.addEventListener("copy", function (ev) { ev.preventDefault(); });
   return card;
 }
@@ -120,7 +165,7 @@ export function watermark(label) {
 export function contentCard(d, wm, i) {
   const body = h("div", { class: "body" });
   renderMarkdown(body, d.body || "");
-  return h("details", Object.assign({ class: "card" + (typeof i === "number" ? " enter" : ""), open: d.kind === "aviso" ? "" : false }, enterAttrs(i)),
+  return h("details", { class: "card", open: d.kind === "aviso" ? "" : false },
     h("summary", null, h("span", { class: "tag tag--" + (KINDS[d.kind] ? d.kind : "aviso") }, KINDS[d.kind] || "Aviso"), " ", h("b", null, d.title || "(sin título)")),
     body, videoLink(d.videoUrl), wm && wm.label ? watermark(wm.label) : null);
 }

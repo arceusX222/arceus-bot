@@ -8,12 +8,19 @@ import {
 import {
   doc, getDoc, setDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initFirebase, h, clear, itemCard, authMessage } from "./common.js";
-import { normalizeCode, redeemMessage, isDailyAlert, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js";
+import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js";
+import { brokerPanel } from "./broker.js";
+import { createBrokerApi, createMockApi, mockAllowed } from "./broker-api.js";
+import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js";
 
 // Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
 // the client only asks the store to re-check the purchase for the signed-in, verified email.
 const STORE = "https://arceus-store.onrender.com";
+// Ticket «Tu cuenta de bróker» (sección aparte, independiente de la alerta). Encendido: /api/broker/* desplegado en la tienda (status sin sesión -> 401).
+// Si la tienda responde NOT_DEPLOYED/BROKER_DISABLED el panel se oculta solo; confirmar sigue apagado en el
+// servidor (BROKER_CONFIRM_ENABLED) y el front desactiva «Confirmar» mientras confirmEnabled sea false.
+// En local, ?brokerMock=1 usa datos simulados (mockAllowed: nunca en GitHub Pages).
+const BROKER_UI = true;
 
 const $ = function (id) { return document.getElementById(id); };
 const msg = $("msg");
@@ -293,13 +300,22 @@ async function renderArea(fb, user) {
     try { fp = await memberFingerprint(user.uid, globalThis.crypto); } catch (e) { fp = ""; }   // crypto.subtle needs https
     if (stale()) return;
     const wm = { label: watermarkLabel(user.email, new Date()), fp: fp };
-    const items = snap.docs.map(function (d) { return d.data(); });
+    const all = snap.docs.map(function (d) { return d.data(); });
+    // The daily lesson is not a card of its own: it goes under the verdict plate, and only if it matches the alert.
+    const lesson = all.find(function (d) { return d.id === LESSON_ID; });
+    const items = all.filter(function (d) { return d.id !== LESSON_ID; });
     items.sort(function (a, b) {
       return (isDailyAlert(b) - isDailyAlert(a)) || ((a.order || 0) - (b.order || 0));
     });
     if (!items.length) box.appendChild(h("p", { class: "mut" }, "Todavía no hay contenido publicado."));
     // The daily alert (order 0) is the star: shown first and big; the rest are collapsible cards below.
-    items.forEach(function (d, i) { box.appendChild(itemCard(d, wm, Math.min(i, 8))); });
+    items.forEach(function (d, i) {
+      box.appendChild(itemCard(d, wm, Math.min(i, 8)));
+      if (isDailyAlert(d) && lessonView(lesson, d).ok) box.appendChild(lessonCard(lesson, wm));
+    });
+    // The brokerage ticket is a separate tool, never attached to the verdict plate and never fed by the alert.
+    const bp = brokerFor(user);
+    if (bp) box.appendChild(bp);
   } catch (e) {
     if (stale()) return;
     if (!admin && e && e.code === "permission-denied") {   // active member but another device took over
@@ -310,39 +326,60 @@ async function renderArea(fb, user) {
   }
 }
 
+function brokerFor(user) {
+  const mock = mockAllowed(globalThis.location);
+  if (!BROKER_UI && !mock) return null;
+  const api = mock ? createMockApi({})
+    : createBrokerApi({ base: STORE, getToken: function () { return user.getIdToken(); } });
+  return brokerPanel(api);
+}
+
 async function main() {
   const fb = await initFirebase();
   if (!fb) { show("view-config"); return; }
 
+  // Messages next to the form (role=alert); the global line at the top stays for everything else.
+  function fsay(id, text, ok) { const el = $(id); el.textContent = text || ""; el.className = "msg form-msg " + (text ? (ok ? "ok" : "err") : ""); }
   $("form-login").addEventListener("submit", async function (ev) {
-    ev.preventDefault(); say("");
+    ev.preventDefault(); say(""); fsay("login-msg", "");
     const sb = ev.submitter; busy(sb, true);
-    try { await signInWithEmailAndPassword(fb.auth, $("login-email").value.trim(), $("login-pass").value); } catch (e) { say(authMessage(e)); } finally { busy(sb, false); }
+    try { await signInWithEmailAndPassword(fb.auth, $("login-email").value.trim(), $("login-pass").value); } catch (e) { fsay("login-msg", authMessage(e)); } finally { busy(sb, false); }
   });
   $("form-register").addEventListener("submit", async function (ev) {
-    ev.preventDefault(); say("");
-    if ($("reg-pass").value !== $("reg-pass2").value) { say("Las contraseñas no coinciden."); return; }
+    ev.preventDefault(); say(""); fsay("reg-msg", "");
+    $("reg-pass2").removeAttribute("aria-invalid");
+    if ($("reg-pass").value !== $("reg-pass2").value) { $("reg-pass2").setAttribute("aria-invalid", "true"); fsay("reg-msg", "Las contraseñas no coinciden."); $("reg-pass2").focus(); return; }
     const sb = ev.submitter; busy(sb, true);
     try {
       const cred = await createUserWithEmailAndPassword(fb.auth, $("reg-email").value.trim(), $("reg-pass").value);
       await sendEmailVerification(cred.user);
       await setDoc(doc(fb.db, "members", cred.user.uid), { email: cred.user.email, createdAt: serverTimestamp(), active: false });
-      say("Cuenta creada. Te hemos enviado un correo para verificarla.", true);
-    } catch (e) { say(authMessage(e)); } finally { busy(sb, false); }
+      fsay("reg-msg", "Cuenta creada. Te hemos enviado un correo para verificarla.", true);
+    } catch (e) { fsay("reg-msg", authMessage(e)); } finally { busy(sb, false); }
   });
   $("btn-reset").addEventListener("click", async function () {
     const email = $("login-email").value.trim();
-    if (!email) { say("Escribe tu correo arriba y vuelve a pulsar."); return; }
-    try { await sendPasswordResetEmail(fb.auth, email); say("Si el correo existe, recibirás un enlace para cambiar la contraseña.", true); } catch (e) { say(authMessage(e)); }
+    if (!email) { fsay("login-msg", "Escribe tu correo arriba y vuelve a pulsar."); $("login-email").focus(); return; }
+    try { await sendPasswordResetEmail(fb.auth, email); fsay("login-msg", "Si el correo existe, recibirás un enlace para cambiar la contraseña.", true); } catch (e) { fsay("login-msg", authMessage(e)); }
   });
   $("btn-logout").addEventListener("click", function () { signOut(fb.auth); });
-  function pickTab(register) {
+  function pickTab(register, focus) {
     $("form-login").hidden = register; $("form-register").hidden = !register;
-    $("tab-login").setAttribute("aria-pressed", register ? "false" : "true");
-    $("tab-register").setAttribute("aria-pressed", register ? "true" : "false");
+    [["tab-login", !register], ["tab-register", register]].forEach(function (t) {
+      $(t[0]).setAttribute("aria-selected", t[1] ? "true" : "false");
+      $(t[0]).setAttribute("tabindex", t[1] ? "0" : "-1");
+    });
+    if (focus) $(register ? "tab-register" : "tab-login").focus();
   }
   $("tab-login").addEventListener("click", function () { pickTab(false); });
   $("tab-register").addEventListener("click", function () { pickTab(true); });
+  ["tab-login", "tab-register"].forEach(function (id) {
+    $(id).addEventListener("keydown", function (ev) {     // arrow keys / Home / End move between tabs (WAI-ARIA tabs)
+      if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { ev.preventDefault(); pickTab(id === "tab-login", true); }
+      else if (ev.key === "Home") { ev.preventDefault(); pickTab(false, true); }
+      else if (ev.key === "End") { ev.preventDefault(); pickTab(true, true); }
+    });
+  });
 
   onAuthStateChanged(fb.auth, function (user) {
     if (user) renderArea(fb, user); else show("view-auth");

@@ -3,13 +3,16 @@
 .back{display:inline-flex;align-items:center;min-height:44px;margin:var(--sp-3) 0 0}
 h1{font-size:clamp(1.6rem,1.05rem + 3.2vw,2.6rem);letter-spacing:-.045em;line-height:1.08;margin:var(--sp-3) 0 var(--sp-2);overflow-wrap:anywhere}
 h2{font-size:var(--fs-lg);margin-top:var(--sp-6)}
-.mut{color:var(--text-3);font-size:var(--fs-sm)}
+.mut{color:var(--text-2);font-size:var(--fs-sm)}
 .up{color:var(--sig-buy)}.down{color:var(--sig-sell)}
 code{font-family:var(--font-mono);font-size:.9em;background:var(--bg-0);border:1px solid var(--line);padding:1px 6px;border-radius:var(--r-sm);overflow-wrap:anywhere}
 
-/* Entrada de elementos que se pintan con JS (el .reveal de fx.js solo mira lo que existe al cargar). Solo opacity + translate. */
-@keyframes enter{from{opacity:0;translate:0 14px}}
-.enter{animation:enter var(--dur-slow) var(--ease-out) both;animation-delay:calc(var(--i,0)*70ms)}
+/* Un solo momento orquestado: la placa de señal. Sin animación todo sigue visible (el estado final es el natural). */
+@keyframes plate{from{opacity:0;translate:0 10px;scale:.97}}
+.alert-verdict{animation:plate var(--dur-slow) var(--ease-out) both}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.alert-verdict{animation:none}}
 
 /* Formularios: el sistema pone margen debajo de label y encima de input; aquí van juntos y separados del siguiente campo */
 label{margin:var(--sp-4) 0 0}
@@ -25,11 +28,14 @@ form .btn{margin-top:var(--sp-4);margin-right:var(--sp-2)}
 .btn--sm{min-height:44px;padding:.5rem 1rem;margin:0;font-size:var(--fs-sm)}
 .btn:focus-visible,a.btn:focus-visible{outline-offset:3px}
 
-/* Pestañas Entrar / Crear cuenta: control segmentado de vidrio */
+/* Pestañas Entrar / Crear cuenta: solo un formulario visible a la vez */
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2);margin:var(--sp-5) 0 var(--sp-4)}
-.tab{min-height:48px;padding:.6rem 1rem;font:600 var(--fs-base)/1.2 var(--font-body);color:var(--text-2);background:var(--glass-bg);border:1px solid var(--line);border-radius:var(--r-md);cursor:pointer;transition:border-color var(--dur-base) var(--ease),background var(--dur-base) var(--ease),box-shadow var(--dur-base) var(--ease),color var(--dur-base) var(--ease)}
+.tab{min-height:48px;padding:.6rem 1rem;font:600 var(--fs-base)/1.2 var(--font-body);color:var(--text-2);background:var(--glass-bg);border:1px solid var(--line);border-radius:var(--r-md);cursor:pointer;transition:border-color var(--dur-base) var(--ease),background var(--dur-base) var(--ease),color var(--dur-base) var(--ease)}
 .tab:hover{border-color:var(--line-strong);color:var(--text)}
-.tab[aria-pressed=true]{color:var(--text);border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 28px rgba(154,140,255,.2)}
+.tab[aria-selected=true]{color:var(--text);border-color:var(--accent);background:var(--accent-soft)}
+.field-err{color:var(--danger);font-size:var(--fs-sm);font-weight:600;margin:var(--sp-2) 0 0}
+input[aria-invalid=true]{border-color:var(--danger)}
+.form-msg{margin:var(--sp-3) 0 0}
 
 /* Paneles de aviso (sin desenfoque: solo hay blur en las tarjetas principales) */
 .box{border:1px solid var(--line);background:linear-gradient(160deg,var(--glass-bg-hi),var(--glass-bg) 55%);border-radius:var(--r-lg);padding:var(--sp-5);margin:var(--sp-4) 0;box-shadow:var(--shadow-1),inset 0 1px 0 rgba(255,255,255,.06)}
@@ -51,40 +57,55 @@ details.card .body{margin-top:var(--sp-3);border-top:1px solid var(--line);paddi
 .body li,.alert-body li{color:var(--text-2);margin-bottom:var(--sp-1)}
 .body h3,.body h4,.body h5,.alert-body h3,.alert-body h4,.alert-body h5{margin-top:var(--sp-5)}
 
-/* ALERTA DEL DÍA: la protagonista. Vidrio inclinable con el color de la señal como luz propia (--sig, --sig-glow) */
+/* ALERTA DEL DÍA: la protagonista. La placa de señal = palabra enorme + glifo de forma, en el color de la señal */
 .alert-star{--sig:var(--sig-none);--sig-bg:var(--sig-none-bg);--sig-glow:rgba(154,166,189,.28);
-  margin:var(--sp-5) 0 var(--sp-6);padding:var(--sp-5) var(--sp-4);
+  margin:var(--sp-5) 0 var(--sp-4);padding:var(--sp-5) var(--sp-4);
   background:radial-gradient(120% 90% at 0% 0%,var(--sig-bg),transparent 62%),linear-gradient(160deg,var(--glass-bg-hi),var(--glass-bg) 55%);
   box-shadow:var(--shadow-2),0 0 80px -16px var(--sig-glow),inset 0 1px 0 rgba(255,255,255,.1)}
 .alert-star--buy{--sig:var(--sig-buy);--sig-bg:var(--sig-buy-bg);--sig-glow:rgba(78,227,164,.4)}
 .alert-star--sell{--sig:var(--sig-sell);--sig-bg:var(--sig-sell-bg);--sig-glow:rgba(255,125,134,.4)}
 .alert-star--hold{--sig:var(--sig-hold);--sig-bg:var(--sig-hold-bg);--sig-glow:rgba(244,191,91,.34)}
-.alert-star:hover{box-shadow:var(--shadow-2),0 0 110px -10px var(--sig-glow),inset 0 1px 0 rgba(255,255,255,.14)}
-.alert-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-5)}
-.badge--xl{position:relative;font-size:var(--fs-lg);font-weight:600;padding:.6rem 1.3rem;gap:var(--sp-3);letter-spacing:.05em;
-  box-shadow:0 0 34px -4px var(--sig-glow),inset 0 0 20px var(--sig-bg);text-shadow:0 0 18px var(--sig-glow)}
-.badge--xl::before{width:12px;height:12px}
-.badge--xl::after{content:"";position:absolute;inset:-1px;border-radius:inherit;border:1px solid currentColor;pointer-events:none;animation:ring 3.2s var(--ease-out) infinite}
-@keyframes ring{0%{opacity:.7;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.28,1.5)}}
-.alert-symbol{font-size:clamp(2.6rem,12vw,4.8rem);font-weight:600;line-height:1;letter-spacing:-.05em;color:var(--text);text-shadow:0 0 40px var(--sig-glow)}
-.alert-price{font-size:var(--fs-xl);font-weight:500;color:var(--text-2)}
-.alert-date{display:inline-block;margin:var(--sp-4) 0 0;padding:.35rem .8rem;border:1px solid var(--line);border-radius:var(--r-md);background:rgba(0,0,0,.3);font-size:var(--fs-sm);color:var(--text-2)}
-.alert-date time{color:var(--text);font-size:var(--fs-xs)}
-.alert-title{font-size:var(--fs-md);font-weight:600;color:var(--text-2);margin:var(--sp-4) 0 var(--sp-4);letter-spacing:-.02em}
+.alert-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-2) var(--sp-5)}
+.alert-verdict{display:flex;align-items:center;gap:.28em;margin:0;color:var(--sig);font-family:var(--font-display);font-weight:700;
+  font-size:clamp(1.9rem,9.6vw,4.4rem);line-height:1;letter-spacing:-.03em;text-shadow:0 0 36px var(--sig-glow)}
+.alert-verdict .glyph{width:.82em;height:.82em;flex:none}
+.alert-verdict{flex-wrap:wrap}
+.verdict-kicker{flex-basis:100%;order:-1;margin-bottom:.35rem;font-family:var(--font-body);font-size:max(.95rem,.24em);font-weight:600;letter-spacing:0;line-height:1.2;color:var(--text-2);text-shadow:none}
+.alert-meta{display:flex;align-items:baseline;gap:var(--sp-4);margin:0}
+.alert-symbol{font-size:var(--fs-xl);font-weight:600;color:var(--text);letter-spacing:-.02em}
+.alert-price{font-size:var(--fs-lg);font-weight:500;color:var(--text-2)}
+.alert-date{margin:var(--sp-4) 0 var(--sp-1);font-size:var(--fs-base);color:var(--text-2)}
+.alert-date time{color:var(--text);font-size:var(--fs-sm)}
+.alert-fresh{display:flex;align-items:center;gap:var(--sp-2);margin:0 0 var(--sp-3);font-size:var(--fs-sm);font-weight:600;color:var(--text-2)}
+.alert-fresh .dot{width:9px;height:9px;border-radius:var(--r-pill);background:var(--sig-buy);flex:none}
+.alert-fresh--late{color:var(--sig-hold)}
+.alert-fresh--late .dot{background:var(--sig-hold)}
+.alert-mismatch{margin:0;padding:var(--sp-3) var(--sp-4);border:1px solid var(--sig-hold);border-radius:var(--r-md,12px);background:var(--sig-hold-bg);color:var(--sig-hold);font-weight:600}
+.alert-title{font-size:var(--fs-md);font-weight:600;color:var(--text);margin:var(--sp-3) 0 var(--sp-4);letter-spacing:-.01em;max-width:60ch}
+.lesson-today{position:relative;overflow:hidden;margin:0 0 var(--sp-5);padding:var(--sp-5);border:1px solid var(--line);border-left:4px solid var(--sig,var(--sig-none));border-radius:var(--r-lg)}
+.lesson-title{margin:0 0 var(--sp-3);font-family:var(--font-display);font-size:var(--fs-lg);letter-spacing:-.01em}
+.lesson-body{border-top:0;padding-top:0;max-width:68ch}
+.lesson-body h2,.lesson-body h3{font-size:var(--fs-md);margin:var(--sp-5) 0 var(--sp-2)}
+@media(min-width:640px){.lesson-today{padding:var(--sp-6)}}
 .alert-body{border-top:1px solid var(--line);padding-top:var(--sp-4)}
-@media(min-width:640px){.alert-star{padding:var(--sp-6)}.badge--xl{font-size:var(--fs-xl)}}
+@media(min-width:640px){.alert-star{padding:var(--sp-6)}}
 
-/* Tablas */
+/* Tablas. .tw--scroll: envoltorio desplazable con cabecera fija (admin) */
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-md);margin:var(--sp-3) 0;background:rgba(5,6,10,.6)}
+.tw--scroll{max-height:min(70vh,32rem);overflow:auto;overscroll-behavior:contain}
+.tw--scroll table{min-width:34rem}
 table{border-collapse:collapse;width:100%;font-size:var(--fs-sm)}
-th,td{padding:var(--sp-2) var(--sp-3);text-align:left;border-bottom:1px solid var(--line)}
-tbody tr{transition:background var(--dur-base) var(--ease)}
+th,td{padding:var(--sp-3);text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
 tbody tr:hover{background:rgba(154,140,255,.07)}
 tbody tr:last-child td{border-bottom:0}
-th{color:var(--text-3);font-size:var(--fs-xs);font-weight:600;background:var(--bg-3)}
-caption{color:var(--text-3);text-align:left;padding:var(--sp-2) var(--sp-3)}
+th{color:var(--text-2);font-size:var(--fs-sm);font-weight:600;background:var(--bg-3)}
+.tw--scroll th{position:sticky;top:0;z-index:1;box-shadow:0 1px 0 var(--line-strong)}
+caption{color:var(--text-2);text-align:left;padding:var(--sp-3)}
 td .btn--sm{white-space:nowrap}
+td .btn--sm+.btn--sm{margin-left:var(--sp-2)}
 #members-body td:first-child{overflow-wrap:anywhere;min-width:12rem}
+.tw:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.status{font-weight:600}
 
 details{margin:var(--sp-3) 0}
 a:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
@@ -100,3 +121,45 @@ footer.legal,.legal{color:var(--text-3);font-size:var(--fs-xs);font-weight:400;m
 .wm-grid{position:absolute;left:-40%;top:-40%;width:180%;height:180%;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around;gap:var(--sp-5) var(--sp-6);transform:rotate(-25deg)}
 .wm-grid span{font-size:var(--fs-sm);white-space:nowrap;color:currentColor;opacity:.1}
 .no-copy,.no-copy *{user-select:none;-webkit-user-select:none}
+
+/* Panel «Operar con tu broker»: el paso siguiente bajo la alerta (sin ::before/::after propios) */
+.broker{position:relative;padding:var(--sp-5) var(--sp-4);margin:var(--sp-4) 0 var(--sp-6);border-radius:var(--r-lg)}
+@media(min-width:640px){.broker{padding:var(--sp-5);margin-inline:var(--sp-4)}}
+.bk-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3)}
+.bk-title{font-size:var(--fs-lg);margin:0;letter-spacing:-.02em}
+.bk-lead{margin:var(--sp-2) 0 0;font-size:var(--fs-sm);color:var(--text-2)}
+.bk-env{color:var(--sig-buy);border-color:currentColor;background:var(--sig-buy-bg)}
+.bk-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-1);list-style:none;margin:var(--sp-4) 0 var(--sp-2);padding:0;counter-reset:bk}
+.bk-steps li{counter-increment:bk;padding:var(--sp-2) 0 0;border-top:3px solid var(--line-strong);font-size:var(--fs-xs);color:var(--text-2);line-height:1.3}
+.bk-steps li[aria-current=step]{border-top-color:var(--accent);color:var(--text);font-weight:600}
+.bk-steps li.is-done{border-top-color:var(--sig-buy)}
+.bk-sub{font-size:var(--fs-md);margin:var(--sp-4) 0 var(--sp-2)}
+.bk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2) var(--sp-3);margin:var(--sp-4) 0}
+.bk-row{padding:var(--sp-2) var(--sp-3);border:1px solid var(--line);border-radius:var(--r-md);background:rgba(0,0,0,.25)}
+.bk-row dt{font-size:var(--fs-xs);color:var(--text-2)}
+.bk-row dd{margin:.15rem 0 0;font-size:var(--fs-sm);color:var(--text);overflow-wrap:anywhere}
+@media(min-width:640px){.bk-grid{grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))}.bk-row dd{font-size:var(--fs-md)}}
+.bk-buy{color:var(--sig-buy)}.bk-sell{color:var(--sig-sell)}.bk-paper{color:var(--sig-buy);font-weight:600}
+.bk-form{display:grid;gap:var(--sp-2);max-width:26rem}
+.bk-form input{font-size:var(--fs-lg)}
+.bk-form select{font-size:var(--fs-lg)}
+.bk-side{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-2) 0;padding:0;border:0}
+.bk-side legend{padding:0;margin-bottom:var(--sp-2);font-weight:600}
+.bk-radio{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:44px;padding:0 var(--sp-4);border:1px solid var(--line-strong);border-radius:var(--r-pill);cursor:pointer}
+.bk-radio input{width:1.1rem;height:1.1rem;margin:0;accent-color:var(--accent)}
+.bk-radio label{cursor:pointer;margin:0}
+.bk-radio:has(input:checked){border-color:currentColor}
+.bk-form .bk-sub{margin-top:0}
+.bk-warn{border-left:3px solid var(--sig-hold);padding:var(--sp-2) var(--sp-3);background:rgba(244,191,91,.08);border-radius:var(--r-sm);color:var(--text)}
+.bk-actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+.bk-actions .btn{margin:0}
+.bk-legal{margin:var(--sp-5) 0 0;padding:var(--sp-3) 0 0 1.1rem;border-top:1px solid var(--line);color:var(--text-2);font-size:var(--fs-xs)}
+.bk-legal li{margin-bottom:var(--sp-1)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(max-width:639px){form.card{padding:var(--sp-4)}form .btn{width:100%;margin-right:0}.row .btn{width:auto}.tabs{margin-top:var(--sp-4)}}
+/* Reserva de espacio: al cambiar de vista (config/auth/área) la página no salta */
+#view-auth{min-height:22rem}#view-area{min-height:60vh}
+#msg{min-height:1.4em}
+
+/* Rendimiento: el ruido SVG (feTurbulence) es caro de rasterizar; se apaga (igual que la tienda) */
+:root { --noise: linear-gradient(transparent, transparent); }
