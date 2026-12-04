@@ -20,7 +20,7 @@ const STORE = "https://arceus-store.onrender.com";
 // Si la tienda responde NOT_DEPLOYED/BROKER_DISABLED el panel se oculta solo; confirmar sigue apagado en el
 // servidor (BROKER_CONFIRM_ENABLED) y el front desactiva «Confirmar» mientras confirmEnabled sea false.
 // En local, ?brokerMock=1 usa datos simulados (mockAllowed: nunca en GitHub Pages).
-const BROKER_UI = true;
+const BROKER_UI = false;   // apagado: la vinculación OAuth del bróker falla aún («unknown client»)
 
 const $ = function (id) { return document.getElementById(id); };
 const msg = $("msg");
