@@ -30,7 +30,38 @@ export const BROKER_MESSAGES = {
   STATE_INVALID: "La vinculación con tu bróker caducó o no es válida. Vuelve a pulsar «Vincular».",
   OAUTH_DENIED: "No se autorizó la vinculación en tu bróker.",
   RATE_LIMITED: "Demasiadas solicitudes. Espera un minuto.",
+  PORTAL_NOT_COMPLETED: "No se completó la vinculación en el portal del bróker. Puedes volver a intentarlo.",
+  CONSENT_REQUIRED: "Para vincular tu cuenta tienes que marcar la casilla y aceptar los Términos de usuario final de SnapTrade.",
+  CONFIRM_LIVE_DISABLED: "Las órdenes con dinero real están desactivadas por ahora: no se envió nada a tu bróker.",
 };
+
+// Códigos cuyo texto pone siempre el front (el del servidor puede ser técnico o mencionar códigos internos).
+const FRONT_TEXT = ["CONSENT_REQUIRED"];
+
+// Mensaje para un resultado de la API: CONFIRM_DISABLED con reason LIVE_DISABLED (SnapTrade con dinero real
+// apagado) tiene su propio texto; el resto va por brokerErrorMessage.
+export function resultMessage(res) {
+  const r = res || {};
+  if (r.code === "CONFIRM_DISABLED" && r.reason === "LIVE_DISABLED") return BROKER_MESSAGES.CONFIRM_LIVE_DISABLED;
+  return brokerErrorMessage(r.code, FRONT_TEXT.indexOf(r.code) >= 0 ? null : r.message);
+}
+
+// Consentimiento de los End User Terms de SnapTrade (casilla SIN marcar + «Aceptar y continuar»). La prueba
+// (consentAt, termsVersion) se envía al backend con /connect, que la guarda y responde CONSENT_REQUIRED si falta.
+export const SNAPTRADE_TERMS_URL = "https://snaptrade.com/terms-and-conditions";
+export const SNAPTRADE_TERMS_VERSION = "snaptrade-eut-2026-12-04";
+export function buildConsent(accepted, nowMs) {
+  if (accepted !== true) return null;
+  return { consentAt: new Date(nowMs).toISOString(), termsVersion: SNAPTRADE_TERMS_VERSION };
+}
+
+// SnapTrade invalida el «order impact» a los 5 min: el front da la revisión por caducada a los 4,5 min de
+// recibirla aunque el servidor diga más (reloj del navegador desfasado, o un servidor que no lo limite).
+export const PREVIEW_MAX_SECONDS = 270;
+export function previewSecondsLeft(expiresAt, receivedAtMs, nowMs) {
+  const cap = Math.max(0, Math.floor((receivedAtMs + PREVIEW_MAX_SECONDS * 1000 - nowMs) / 1000));
+  return Math.min(secondsLeft(expiresAt, nowMs), cap);
+}
 
 export function brokerErrorMessage(code, serverMessage) {
   if (serverMessage && typeof serverMessage === "string") return serverMessage.slice(0, 300);
@@ -112,16 +143,49 @@ export function secondsLeft(expiresAt, nowMs) {
   return Math.max(0, Math.floor((t - nowMs) / 1000));
 }
 
-// Vuelta del OAuth: miembros.html#broker=ok | #broker=error&code=XXX
-export function parseBrokerHash(hash) {
-  const m = /^#?broker=(ok|error)(?:&code=([A-Z_]{1,40}))?$/.exec(String(hash || ""));
+// Vuelta del OAuth / portal: miembros.html#broker=ok | #broker=error&code=XXX. El portal de SnapTrade puede añadir
+// sus parámetros (?status=SUCCESS|ERROR|ABANDONED, connection_id…) tras el hash o en la query: se toleran, y un
+// status distinto de SUCCESS cuenta como vinculación no completada aunque el hash diga ok.
+export const PORTAL_PARAMS = ["status", "connection_id", "authorizationId"];
+export function parseBrokerHash(hash, search) {
+  const raw = String(hash || "").replace(/^#/, "");
+  const q = raw.indexOf("?"), head = q < 0 ? raw : raw.slice(0, q), tail = q < 0 ? "" : raw.slice(q + 1);
+  const m = /^broker=(ok|error)(?:&code=([A-Z_]{1,40}))?((?:&[A-Za-z_]{1,30}=[A-Za-z0-9_.-]{0,80})*)$/.exec(head);
   if (!m) return null;
+  const extra = new URLSearchParams(m[3].slice(1) + "&" + tail + "&" + String(search || "").replace(/^\?/, ""));
+  const st = extra.get("status");
+  if (m[1] === "ok" && st && st.toUpperCase() !== "SUCCESS") return { ok: false, code: "PORTAL_NOT_COMPLETED" };
   return { ok: m[1] === "ok", code: m[2] || null };
 }
 
+// Textos que dependen de la cuenta que devuelve /status (env): práctica (paper) o CUENTA REAL (live, en ámbar).
+// Sin cuenta vinculada (env null) los textos son neutros: todavía no sabemos de qué tipo será.
+export function envText(env) {
+  if (env === "live") return { live: true, badge: "CUENTA REAL — dinero real", cls: "bk-real",
+    lead: "Herramienta aparte de las alertas: pon tus propias órdenes en tu cuenta de bróker. Son órdenes con dinero real.",
+    newOrder: "Nueva orden (dinero real)",
+    warn: "Al pulsar «Confirmar orden» se envía una orden con DINERO REAL a tu cuenta en tu bróker. Puedes perder dinero, incluso todo lo invertido. Solo invierte lo que puedas permitirte perder." };
+  if (env === "paper") return { live: false, badge: "PRÁCTICA (paper)", cls: "bk-paper",
+    lead: "Herramienta aparte de las alertas: pon tus propias órdenes en tu cuenta de práctica (operaciones simuladas).",
+    newOrder: "Nueva orden de práctica",
+    warn: "Al pulsar «Confirmar orden» se envía una orden a TU cuenta de práctica (paper) en tu bróker." };
+  return { live: false, badge: null, cls: "", lead: "Herramienta aparte de las alertas: pon tus propias órdenes en tu cuenta de bróker.",
+    newOrder: "Nueva orden", warn: "Al pulsar «Confirmar orden» se envía una orden a tu cuenta en tu bróker." };
+}
+
 // La URL de autorización solo se sigue si es de Alpaca (defensa ante un servidor comprometido o un mock mal hecho).
+export const SNAPTRADE_PORTAL_PREFIX = "https://app.snaptrade.com/";
 export function isSafeAuthUrl(url) {
-  return typeof url === "string" && url.startsWith(ALPACA_AUTH_PREFIX) && !/[\s<>"']/.test(url);
+  return typeof url === "string" && (url.startsWith(ALPACA_AUTH_PREFIX) || url.startsWith(SNAPTRADE_PORTAL_PREFIX)) && !/[\s<>"']/.test(url);
+}
+
+// Onboarding «Vincula tu cuenta de bróker» al entrar: solo con el flag encendido, el panel activo, el estado del
+// servidor leído sin error y la cuenta SIN vincular, y si el miembro no lo omitió («Ahora no»). Nunca bloquea nada.
+export const ONBOARDING_SKIP_KEY = "arceus.brokerOnboarding.skipped";
+export function shouldShowOnboarding(o) {
+  if (!o || o.enabled !== true || o.uiEnabled !== true || o.skipped === true) return false;
+  const r = o.status;
+  return !!(r && r.ok === true && r.body && r.body.connected === false);
 }
 
 // Los mocks solo existen en local: nunca en GitHub Pages.
@@ -149,7 +213,8 @@ export function createBrokerApi(opts) {
       let err = body && body.error;
       if (typeof err === "string") err = { code: r.status === 429 ? "RATE_LIMITED" : null, message: err };   // formato antiguo
       const fallback = r.status === 404 ? "NOT_DEPLOYED" : r.status === 429 ? "RATE_LIMITED" : r.status === 401 ? "UNAUTHORIZED" : "HTTP_" + r.status;
-      return { ok: r.ok, status: r.status, body: body, code: r.ok ? null : (err && err.code) || fallback, message: err && err.message };
+      return { ok: r.ok, status: r.status, body: body, code: r.ok ? null : (err && err.code) || fallback, message: err && err.message,
+        reason: (err && typeof err.reason === "string") ? err.reason : null };
     } catch (e) {
       const timeout = e && e.name === "AbortError";
       return { ok: false, status: 0, body: null, code: timeout ? "TIMEOUT" : "NETWORK" };
@@ -157,7 +222,11 @@ export function createBrokerApi(opts) {
   }
   return {
     status: function () { return call("GET", "/api/broker/status"); },
-    connect: function (env) { return call("GET", "/api/broker/connect?env=" + (env === "live" ? "live" : "paper")); },
+    connect: function (env, consent) {
+      const q = new URLSearchParams({ env: env === "live" ? "live" : "paper" });
+      if (consent) { q.set("consentAt", consent.consentAt); q.set("termsVersion", consent.termsVersion); }
+      return call("GET", "/api/broker/connect?" + q.toString());
+    },
     settings: function (s) { return call("PUT", "/api/broker/settings", s); },
     preview: function (ticket) { return call("POST", "/api/broker/preview", ticket); },
     confirm: function (previewId) { return call("POST", "/api/broker/confirm", { previewId: previewId }); },
@@ -183,7 +252,11 @@ export function createMockApi(opts) {
   return {
     _state: st,
     status: function () { return ok(status()); },
-    connect: function () { return ok({ url: ALPACA_AUTH_PREFIX + "response_type=code&client_id=MOCK&scope=trading&env=paper" }); },
+    connect: function (env, consent) {
+      if (!consent || !consent.consentAt || !consent.termsVersion) return fail(409, "CONSENT_REQUIRED");
+      st.consent = Object.assign({}, consent);
+      return ok({ url: SNAPTRADE_PORTAL_PREFIX + "snapTrade/redeemToken?token=MOCK" });
+    },
     settings: function (s) { Object.assign(st.settings, s); return ok(Object.assign({}, st.settings)); },
     preview: function (ticket) {
       const tk = ticket || {};
@@ -204,7 +277,7 @@ export function createMockApi(opts) {
       }
       if (n > st.settings.maxPerOrder || n > 100 || n > st.settings.dailyLimit - st.usedToday) return fail(400, "LIMIT_EXCEEDED");
       const id = "pv_mock_" + (++st.seq);
-      st.previews[id] = { used: false, notional: n, qty: qty, symbol: tk.symbol, side: tk.side, exp: Date.now() + 15 * 60000 };
+      st.previews[id] = { used: false, notional: n, qty: qty, symbol: tk.symbol, side: tk.side, exp: Date.now() + PREVIEW_MAX_SECONDS * 1000 };
       return ok({ previewId: id, expiresAt: new Date(st.previews[id].exp).toISOString(), env: "paper",
         symbol: tk.symbol, side: tk.side, type: "market", timeInForce: "day",
         notional: buy ? n : null, qty: buy ? null : String(qty), lastPrice: buy ? null : st.price, buyingPower: 100000,

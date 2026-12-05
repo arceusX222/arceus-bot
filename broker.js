@@ -1,9 +1,54 @@
-// Ticket de órdenes de práctica: sección propia «Tu cuenta de bróker», SEPARADA de las alertas y lecciones.
+// Ticket de órdenes (práctica o cuenta real según /status): sección propia «Tu cuenta de bróker», SEPARADA de las alertas y lecciones.
 // El miembro elige símbolo (lista blanca del servidor), operación y cantidad; todo empieza vacío y NADA se
 // rellena con la señal del modelo. Ninguna orden sale sin el clic en «Confirmar orden». El servidor revalida todo.
 import { h, clear } from "./common.js";
 import { brokerErrorMessage, orderStatusLabel, SIDE_LABEL, formatUsd, formatQty, validateTicket, remainingToday,
-  secondsLeft, parseBrokerHash, isSafeAuthUrl, orderForPreview } from "./broker-api.js";
+  secondsLeft, parseBrokerHash, isSafeAuthUrl, orderForPreview,
+  resultMessage, buildConsent, previewSecondsLeft, SNAPTRADE_TERMS_URL, envText, PORTAL_PARAMS } from "./broker-api.js";
+
+// «Vincular» → casilla SIN marcar con los Términos de usuario final de SnapTrade → «Aceptar y continuar».
+// Solo con la casilla marcada se pide el enlace de conexión, y el consentimiento (fecha + versión) va al backend.
+let consentSeq = 0;
+function connectBox(api, label) {
+  const id = "bk-consent-" + (++consentSeq);
+  const note = h("p", { class: "msg", role: "status" });
+  const start = h("button", { type: "button", class: "btn btn--primary" }, label);
+  const box = h("input", { type: "checkbox", id: id });
+  const accept = h("button", { type: "button", class: "btn btn--primary", disabled: "" }, "Aceptar y continuar");
+  const consent = h("div", { class: "bk-consent", hidden: "" },
+    h("p", null, "La conexión con tu bróker la hace SnapTrade, un servicio de terceros. Para continuar tienes que aceptar sus términos."),
+    h("div", { class: "bk-check" }, box, h("label", { for: id }, "Acepto los Términos de usuario final de SnapTrade")),
+    h("p", null, h("a", { href: SNAPTRADE_TERMS_URL, target: "_blank", rel: "noopener noreferrer" }, "Leer los Términos de usuario final de SnapTrade")),
+    h("div", { class: "bk-actions" }, accept));
+  const el = h("div", { class: "bk-connect" }, start, consent, note);
+  function say(text) { note.textContent = text || ""; note.className = "msg" + (text ? " err" : ""); }
+  start.addEventListener("click", function () { start.hidden = true; consent.hidden = false; say(""); box.focus(); });
+  box.addEventListener("change", function () { accept.disabled = !box.checked; });
+  accept.addEventListener("click", async function () {
+    const c = buildConsent(box.checked, Date.now());
+    if (!c) { say(resultMessage({ code: "CONSENT_REQUIRED" })); return; }
+    busy(accept, true); say("");
+    const res = await api.connect("paper", c);
+    if (res.ok && res.body && isSafeAuthUrl(res.body.url)) { location.assign(res.body.url); return; }
+    busy(accept, false); accept.disabled = !box.checked;
+    say(res.ok ? "Respuesta inesperada del servidor." : resultMessage(res));
+  });
+  return el;
+}
+
+// Tarjeta de bienvenida que se pone ARRIBA del todo al entrar (members.js decide si mostrarla con
+// shouldShowOnboarding). No bloquea: la alerta y las lecciones se cargan igual debajo. «Ahora no» la quita.
+export function onboardingCard(api, opts) {
+  const o = opts || {};
+  const skip = h("button", { type: "button", class: "btn btn--ghost" }, "Ahora no");
+  const card = h("section", { class: "onboarding glass", "aria-labelledby": "ob-title" },
+    h("h2", { id: "ob-title", class: "bk-title" }, "Vincula tu cuenta de bróker"),
+    h("p", null, "Si quieres poner tus propias órdenes desde aquí, vincula tu cuenta de bróker. Es opcional: todo el contenido de miembros sigue disponible igual."),
+    h("p", { class: "mut" }, "ARCEUS no puede retirar dinero ni ver tu contraseña, y no envía ninguna orden que tú no confirmes. Puedes desvincularla cuando quieras."),
+    connectBox(api, "Vincular tu cuenta de bróker"), h("div", { class: "bk-actions" }, skip));
+  skip.addEventListener("click", function () { card.remove(); if (o.onSkip) o.onSkip(); });
+  return card;
+}
 
 const LEGAL = ["Tú decides qué orden poner: ARCEUS no elige ni envía órdenes por ti.",
   "Esta herramienta no es asesoramiento financiero ni una recomendación.",
@@ -30,11 +75,20 @@ export function brokerPanel(api, opts) {
       li.className = i < n ? "is-done" : "";
     });
   }
+  const envBadge = h("span", { class: "badge bk-env", hidden: "" });
+  const lead = h("p", { class: "bk-lead" }, envText(null).lead);
+  let txt = envText(null);
+  function applyEnv(env) {                       // the account type comes from /status, never assumed
+    txt = envText(env);
+    lead.textContent = txt.lead;
+    envBadge.textContent = txt.badge || ""; envBadge.hidden = !txt.badge;
+    envBadge.className = "badge bk-env" + (txt.live ? " bk-env--real" : "");
+  }
   const panel = h("section", { class: "broker glass", "aria-labelledby": "bk-title" },
     h("div", { class: "bk-head" },
       h("h2", { id: "bk-title", class: "bk-title" }, "Tu cuenta de bróker"),
-      h("span", { class: "badge bk-env" }, "PRÁCTICA (paper)")),
-    h("p", { class: "bk-lead" }, "Herramienta aparte de las alertas: pon tus propias órdenes en tu cuenta de práctica (operaciones simuladas)."),
+      envBadge),
+    lead,
     steps, note, body,
     h("ul", { class: "bk-legal" }, ...LEGAL.map(function (t) { return h("li", null, t); })));
   let status = null, timer = null;
@@ -42,12 +96,16 @@ export function brokerPanel(api, opts) {
   function add(...xs) { xs.forEach(function (x) { if (x) body.appendChild(x); }); }   // append() would print «null»
   function say(text, ok) { note.textContent = text || ""; note.className = "msg " + (text ? (ok ? "ok" : "err") : ""); }
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
-  function fail(res) { say(brokerErrorMessage(res.code, res.message)); }
+  function fail(res) { say(resultMessage(res)); }
 
-  const back = parseBrokerHash(typeof location !== "undefined" ? location.hash : "");
+  const back = typeof location !== "undefined" ? parseBrokerHash(location.hash, location.search) : null;
   if (back) {
-    say(back.ok ? "Cuenta de bróker (práctica) vinculada." : brokerErrorMessage(back.code || "", "No se pudo vincular tu bróker."), back.ok);
-    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sin historial: da igual */ }
+    say(back.ok ? "Cuenta de bróker vinculada." : brokerErrorMessage(back.code || "", "No se pudo vincular tu bróker."), back.ok);
+    try {                                            // drop the hash and the portal's own query params
+      const qs = new URLSearchParams(location.search); PORTAL_PARAMS.forEach(function (k) { qs.delete(k); });
+      const rest = qs.toString();
+      history.replaceState(null, "", location.pathname + (rest ? "?" + rest : ""));
+    } catch (e) { /* sin historial: da igual */ }
   }
 
   async function load() {
@@ -62,24 +120,17 @@ export function brokerPanel(api, opts) {
       return;
     }
     status = res.body || {};
+    applyEnv(status.connected ? status.env : null);
     if (!status.connected) return renderDisconnected();
     renderConnected();
   }
 
   function renderDisconnected() {
     setStep(0);
-    const btn = h("button", { type: "button", class: "btn btn--primary" }, "Vincular tu cuenta de bróker (práctica)");
-    btn.addEventListener("click", async function () {
-      busy(btn, true); say("");
-      const res = await api.connect("paper");
-      if (res.ok && res.body && isSafeAuthUrl(res.body.url)) { location.assign(res.body.url); return; }
-      busy(btn, false);
-      if (res.ok) say("Respuesta inesperada del servidor."); else fail(res);
-    });
     add(
-      h("p", null, "Vincula tu cuenta de bróker de práctica para enviar órdenes que tú decides y revisas antes de confirmarlas."),
+      h("p", null, "Vincula tu cuenta de bróker para enviar órdenes que tú decides y revisas antes de confirmarlas."),
       h("p", { class: "mut" }, "ARCEUS no puede retirar dinero ni ver tu contraseña: solo puede enviar órdenes que TÚ confirmes. Puedes revocar el acceso cuando quieras desde aquí o desde el panel de tu bróker."),
-      btn);
+      connectBox(api, "Vincular tu cuenta de bróker"));
   }
 
   function renderConnected() {
@@ -127,7 +178,7 @@ export function brokerPanel(api, opts) {
     const hint = h("p", { id: "bk-hint", class: "mut" }, "Elige Comprar (importe en $) o Vender (número de acciones). Orden a mercado, válida solo hoy. Nada se envía hasta que confirmes.");
     const prep = h("button", { type: "submit", class: "btn btn--primary" }, "Revisar orden");
     const form = h("form", { class: "bk-form", novalidate: "" },
-      h("h3", { class: "bk-sub" }, "Nueva orden de práctica"),
+      h("h3", { class: "bk-sub" }, txt.newOrder),
       h("label", { for: "bk-symbol" }, "Símbolo"), symbol,
       h("fieldset", { class: "bk-side" }, h("legend", null, "Operación"), sideRadio("buy", "Comprar"), sideRadio("sell", "Vender")),
       amountLabel, amount, hint, prep);
@@ -159,16 +210,19 @@ export function brokerPanel(api, opts) {
     const countdown = h("span", { class: "num" });
     const confirm = h("button", { type: "button", class: "btn btn--primary" }, "Confirmar orden");
     const cancel = h("button", { type: "button", class: "btn btn--ghost" }, "Cancelar");
-    const closed = !p.canConfirm || (p.warnings || []).indexOf("MARKET_CLOSED") >= 0;
+    const warn = p.warnings || [];
+    const closed = warn.indexOf("MARKET_CLOSED") >= 0, liveOff = warn.indexOf("LIVE_DISABLED") >= 0;
+    const real = p.env === "live" || txt.live, receivedAt = Date.now();
+    const pt = envText(real ? "live" : "paper");
     function tick() {
-      const s = secondsLeft(p.expiresAt, Date.now());
+      const s = previewSecondsLeft(p.expiresAt, receivedAt, Date.now());
       countdown.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
       if (s <= 0) { stopTimer(); confirm.disabled = true; say(brokerErrorMessage("PREVIEW_EXPIRED")); }
     }
     add(
       h("h3", { class: "bk-sub" }, "Revisa la orden"),
       h("dl", { class: "bk-grid bk-review" },
-        row("Cuenta", "PRÁCTICA (paper)", "bk-paper"),
+        row("Cuenta", pt.badge, pt.cls),
         row("Símbolo", p.symbol || "—"),
         row("Operación", SIDE_LABEL[p.side] || "—", isBuy ? "bk-buy" : "bk-sell"),
         isBuy ? row("Importe", formatUsd(p.notional)) : row("Acciones", formatQty(Number(p.qty))),
@@ -179,11 +233,14 @@ export function brokerPanel(api, opts) {
         row("Te queda hoy", formatUsd(p.remainingToday))),
       h("p", { class: "mut" }, "Esta revisión caduca en ", countdown, "."),
       closed ? h("p", { class: "msg err" }, brokerErrorMessage("MARKET_CLOSED")) : null,
-      h("p", { class: "bk-warn" }, "Al pulsar «Confirmar orden» se envía una orden a TU cuenta de práctica (paper) en tu bróker."),
-      h("div", { class: "bk-actions" }, confirm, cancel));
+      liveOff ? h("p", { class: "msg err" }, resultMessage({ code: "CONFIRM_DISABLED", reason: "LIVE_DISABLED" })) : null,
+      h("div", { class: "bk-confirm" + (real ? " bk-confirm--real" : "") },
+        h("p", { class: "bk-warn", id: "bk-risk" }, pt.warn),
+        h("div", { class: "bk-actions" }, confirm, cancel)));
+    confirm.setAttribute("aria-describedby", "bk-risk");
     const paused = status && status.confirmEnabled === false;
     if (paused) add(h("p", { class: "msg err" }, brokerErrorMessage("CONFIRM_DISABLED")));
-    if (closed || paused) confirm.disabled = true;
+    if (!p.canConfirm || closed || liveOff || paused) confirm.disabled = true;
     tick(); timer = setInterval(tick, 1000);
     cancel.addEventListener("click", function () { say(""); load(); });
     let sent = false;

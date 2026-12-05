@@ -9,8 +9,8 @@ import {
   doc, getDoc, setDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js";
-import { brokerPanel } from "./broker.js";
-import { createBrokerApi, createMockApi, mockAllowed } from "./broker-api.js";
+import { brokerPanel, onboardingCard } from "./broker.js";
+import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js";
 import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js";
 
 // Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
@@ -20,7 +20,10 @@ const STORE = "https://arceus-store.onrender.com";
 // Si la tienda responde NOT_DEPLOYED/BROKER_DISABLED el panel se oculta solo; confirmar sigue apagado en el
 // servidor (BROKER_CONFIRM_ENABLED) y el front desactiva «Confirmar» mientras confirmEnabled sea false.
 // En local, ?brokerMock=1 usa datos simulados (mockAllowed: nunca en GitHub Pages).
-const BROKER_UI = false;   // apagado: la vinculación OAuth del bróker falla aún («unknown client»)
+const BROKER_UI = true;    // encendido: el bróker va por SnapTrade (consentimiento de sus términos); órdenes reales bloqueadas en la tienda
+// Onboarding «Vincula tu cuenta de bróker» arriba del todo al entrar. Solo se enciende cuando el OAuth funcione
+// (BROKER_UI=true y estado OK); se puede omitir con «Ahora no» y nunca bloquea la alerta ni las lecciones.
+const BROKER_ONBOARDING = false;
 
 const $ = function (id) { return document.getElementById(id); };
 const msg = $("msg");
@@ -314,8 +317,8 @@ async function renderArea(fb, user) {
       if (isDailyAlert(d) && lessonView(lesson, d).ok) box.appendChild(lessonCard(lesson, wm));
     });
     // The brokerage ticket is a separate tool, never attached to the verdict plate and never fed by the alert.
-    const bp = brokerFor(user);
-    if (bp) box.appendChild(bp);
+    const broker = brokerFor(user);
+    if (broker) { box.appendChild(broker.panel); maybeOnboarding(broker, box); }   // not awaited: never blocks
   } catch (e) {
     if (stale()) return;
     if (!admin && e && e.code === "permission-denied") {   // active member but another device took over
@@ -331,7 +334,28 @@ function brokerFor(user) {
   if (!BROKER_UI && !mock) return null;
   const api = mock ? createMockApi({})
     : createBrokerApi({ base: STORE, getToken: function () { return user.getIdToken(); } });
-  return brokerPanel(api);
+  // In local mock mode, ?onboarding=1 previews the onboarding card (never on GitHub Pages: mockAllowed).
+  const onboarding = BROKER_ONBOARDING || (mock && /[?&]onboarding=1\b/.test(globalThis.location.search || ""));
+  return { api: api, panel: brokerPanel(api), uiEnabled: BROKER_UI || mock, onboarding: onboarding };
+}
+
+function onboardingSkipped() {
+  try { return globalThis.localStorage.getItem(ONBOARDING_SKIP_KEY) === "1"; } catch (e) { return false; }
+}
+
+// Shows the onboarding card at the very top once the server says the account is not linked. Any error: nothing shown.
+async function maybeOnboarding(broker, box) {
+  if (!broker.onboarding || onboardingSkipped()) return;
+  let status = null;
+  try { status = await broker.api.status(); } catch (e) { return; }
+  if (!box.isConnected) return;
+  const show = shouldShowOnboarding({ enabled: broker.onboarding === true, uiEnabled: broker.uiEnabled === true,
+    status: status, skipped: onboardingSkipped() });
+  if (!show) return;
+  const card = onboardingCard(broker.api, { onSkip: function () {
+    try { globalThis.localStorage.setItem(ONBOARDING_SKIP_KEY, "1"); } catch (e) { /* private mode: only this visit */ }
+  } });
+  box.insertBefore(card, box.firstChild);
 }
 
 async function main() {
