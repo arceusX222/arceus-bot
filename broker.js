@@ -1,10 +1,10 @@
 // Ticket de órdenes (práctica o cuenta real según /status): sección propia «Tu cuenta de bróker», SEPARADA de las alertas y lecciones.
 // El miembro elige símbolo (lista blanca del servidor), operación y cantidad; todo empieza vacío y NADA se
 // rellena con la señal del modelo. Ninguna orden sale sin el clic en «Confirmar orden». El servidor revalida todo.
-import { h, clear } from "./common.js?v=4baf47ab11";
+import { h, clear } from "./common.js?v=7efbd68bed";
 import { brokerErrorMessage, orderStatusLabel, SIDE_LABEL, formatUsd, formatQty, validateTicket, remainingToday,
   secondsLeft, parseBrokerHash, isSafeAuthUrl, orderForPreview,
-  resultMessage, buildConsent, previewSecondsLeft, SNAPTRADE_TERMS_URL, envText, PORTAL_PARAMS } from "./broker-api.js?v=4baf47ab11";
+  resultMessage, buildConsent, previewSecondsLeft, SNAPTRADE_TERMS_URL, envText, PORTAL_PARAMS, brokerVisible } from "./broker-api.js?v=7efbd68bed";
 
 // «Vincular» → casilla SIN marcar con los Términos de usuario final de SnapTrade → «Aceptar y continuar».
 // Solo con la casilla marcada se pide el enlace de conexión, y el consentimiento (fecha + versión) va al backend.
@@ -84,7 +84,8 @@ export function brokerPanel(api, opts) {
     envBadge.textContent = txt.badge || ""; envBadge.hidden = !txt.badge;
     envBadge.className = "badge bk-env" + (txt.live ? " bk-env--real" : "");
   }
-  const panel = h("section", { class: "broker glass", id: "mi-broker", "aria-labelledby": "bk-title" },
+  let revealed = !o.requireVisible;             // requireVisible: hidden until /status says uiVisible: true
+  const panel = h("section", { class: "broker glass", id: "mi-broker", "aria-labelledby": "bk-title", hidden: revealed ? null : "" },
     h("div", { class: "bk-head" },
       h("h2", { id: "bk-title", class: "bk-title" }, "Tu cuenta de bróker"),
       envBadge),
@@ -114,6 +115,10 @@ export function brokerPanel(api, opts) {
     const res = await api.status();
     clear(body);
     if (!res.ok && (res.code === "NOT_DEPLOYED" || res.code === "BROKER_DISABLED")) { panel.hidden = true; if (o.onHidden) o.onHidden(); return; }
+    if (!revealed) {                              // members never see the panel, not even an error or «Comprobando…»
+      if (!brokerVisible(res)) { panel.hidden = true; if (o.onHidden) o.onHidden(); return; }
+      revealed = true; panel.hidden = false; if (o.onShown) o.onShown();
+    }
     if (!res.ok) {
       fail(res);
       body.appendChild(h("button", { type: "button", class: "btn btn--ghost", onclick: load }, "Reintentar"));

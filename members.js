@@ -8,10 +8,10 @@ import {
 import {
   doc, getDoc, setDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js?v=4baf47ab11";
-import { brokerPanel, onboardingCard } from "./broker.js?v=4baf47ab11";
-import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js?v=4baf47ab11";
-import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js?v=4baf47ab11";
+import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js?v=7efbd68bed";
+import { brokerPanel, onboardingCard } from "./broker.js?v=7efbd68bed";
+import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js?v=7efbd68bed";
+import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js?v=7efbd68bed";
 
 // Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
 // the client only asks the store to re-check the purchase for the signed-in, verified email.
@@ -320,8 +320,9 @@ async function renderArea(fb, user) {
     const broker = brokerFor(user);
     if (broker) {
       box.appendChild(broker.panel);
-      // The panel is at the bottom (after the alert and lessons): a link at the top jumps to it.
-      box.insertBefore(h("p", { class: "go-broker" }, h("a", { href: "#mi-broker", class: "btn btn--ghost" }, "Ir a mi bróker")), box.firstChild);
+      // The panel is at the bottom (after the alert and lessons): a link at the top jumps to it. Hidden like the
+      // panel until /status says this member may see the broker (uiVisible).
+      box.insertBefore(broker.link, box.firstChild);
       maybeOnboarding(broker, box);   // not awaited: never blocks
     }
   } catch (e) {
@@ -341,7 +342,9 @@ function brokerFor(user) {
     : createBrokerApi({ base: STORE, getToken: function () { return user.getIdToken(); } });
   // In local mock mode, ?onboarding=1 previews the onboarding card (never on GitHub Pages: mockAllowed).
   const onboarding = BROKER_ONBOARDING || (mock && /[?&]onboarding=1\b/.test(globalThis.location.search || ""));
-  return { api: api, panel: brokerPanel(api), uiEnabled: BROKER_UI || mock, onboarding: onboarding };
+  const link = h("p", { class: "go-broker", hidden: "" }, h("a", { href: "#mi-broker", class: "btn btn--ghost" }, "Ir a mi bróker"));
+  const panel = brokerPanel(api, { requireVisible: true, onShown: function () { link.hidden = false; } });
+  return { api: api, panel: panel, link: link, uiEnabled: BROKER_UI || mock, onboarding: onboarding };
 }
 
 function onboardingSkipped() {

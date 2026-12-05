@@ -181,11 +181,17 @@ export function isSafeAuthUrl(url) {
 
 // Onboarding «Vincula tu cuenta de bróker» al entrar: solo con el flag encendido, el panel activo, el estado del
 // servidor leído sin error y la cuenta SIN vincular, y si el miembro no lo omitió («Ahora no»). Nunca bloquea nada.
+// Nothing of the broker is shown unless /api/broker/status says so for THIS member (uiVisible: true). The store
+// decides who sees it (today only the owner, until the broker is live in production). Errors: hidden.
+export function brokerVisible(res) {
+  return !!(res && res.ok === true && res.body && res.body.uiVisible === true);
+}
+
 export const ONBOARDING_SKIP_KEY = "arceus.brokerOnboarding.skipped";
 export function shouldShowOnboarding(o) {
   if (!o || o.enabled !== true || o.uiEnabled !== true || o.skipped === true) return false;
   const r = o.status;
-  return !!(r && r.ok === true && r.body && r.body.connected === false);
+  return brokerVisible(r) && r.body.connected === false;
 }
 
 // Los mocks solo existen en local: nunca en GitHub Pages.
@@ -250,7 +256,7 @@ export function createMockApi(opts) {
   const ok = function (body) { return Promise.resolve({ ok: true, status: 200, body: body, code: null }); };
   const fail = function (status, code) { return Promise.resolve({ ok: false, status: status, body: { error: { code: code } }, code: code }); };
   function status() {
-    const base = { confirmEnabled: true, liveEnabled: false, allowedSymbols: allowed.slice(), limits: { maxNotionalHard: 100, usedToday: st.usedToday } };
+    const base = { uiVisible: o.uiVisible !== false, confirmEnabled: true, liveEnabled: false, allowedSymbols: allowed.slice(), limits: { maxNotionalHard: 100, usedToday: st.usedToday } };
     if (!st.connected) return Object.assign({ connected: false, env: null }, base);
     return Object.assign({ connected: true, env: "paper", accountMasked: "PA3…7D", tradingBlocked: false, buyingPower: 100000, accountOk: true, settings: Object.assign({}, st.settings) }, base);
   }

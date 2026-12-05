@@ -4,8 +4,8 @@ import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https:/
 import {
   doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, collection, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initFirebase, h, clear, contentCard, authMessage } from "./common.js?v=4baf47ab11";
-import { safeVideoUrl, decodeFingerprint, memberFingerprint } from "./util.js?v=4baf47ab11";
+import { initFirebase, h, clear, contentCard, authMessage } from "./common.js?v=7efbd68bed";
+import { safeVideoUrl, decodeFingerprint, memberFingerprint } from "./util.js?v=7efbd68bed";
 
 const $ = function (id) { return document.getElementById(id); };
 function say(text, ok) { const m = $("msg"); m.textContent = text || ""; m.className = "msg " + (ok ? "ok" : "err"); }
