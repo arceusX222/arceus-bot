@@ -8,10 +8,10 @@ import {
 import {
   doc, getDoc, setDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js";
-import { brokerPanel, onboardingCard } from "./broker.js";
-import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js";
-import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js";
+import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js?v=4baf47ab11";
+import { brokerPanel, onboardingCard } from "./broker.js?v=4baf47ab11";
+import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js?v=4baf47ab11";
+import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js?v=4baf47ab11";
 
 // Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
 // the client only asks the store to re-check the purchase for the signed-in, verified email.
@@ -318,7 +318,12 @@ async function renderArea(fb, user) {
     });
     // The brokerage ticket is a separate tool, never attached to the verdict plate and never fed by the alert.
     const broker = brokerFor(user);
-    if (broker) { box.appendChild(broker.panel); maybeOnboarding(broker, box); }   // not awaited: never blocks
+    if (broker) {
+      box.appendChild(broker.panel);
+      // The panel is at the bottom (after the alert and lessons): a link at the top jumps to it.
+      box.insertBefore(h("p", { class: "go-broker" }, h("a", { href: "#mi-broker", class: "btn btn--ghost" }, "Ir a mi bróker")), box.firstChild);
+      maybeOnboarding(broker, box);   // not awaited: never blocks
+    }
   } catch (e) {
     if (stale()) return;
     if (!admin && e && e.code === "permission-denied") {   // active member but another device took over

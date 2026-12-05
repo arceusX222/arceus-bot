@@ -117,9 +117,7 @@ footer.legal,.legal{color:var(--text-3);font-size:var(--fs-xs);font-weight:400;m
 /* Anti-sharing deterrents (not security): tilted semi-transparent watermark; alert card not selectable.
    .wm vive DENTRO del vidrio (que crea su propio contexto de apilado con isolation) y con z-index:2 queda por encima de
    todo el contenido, del brillo del puntero y de la inclinación; sin overflow en la tarjeta, el recorte lo hace el propio .wm. */
-.wm{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:2;user-select:none;-webkit-user-select:none}
-.wm-grid{position:absolute;left:-40%;top:-40%;width:180%;height:180%;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around;gap:var(--sp-5) var(--sp-6);transform:rotate(-25deg)}
-.wm-grid span{font-size:var(--fs-sm);white-space:nowrap;color:currentColor;opacity:.1}
+.wm{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:2;user-select:none;-webkit-user-select:none;background-repeat:repeat;background-position:center}
 .no-copy,.no-copy *{user-select:none;-webkit-user-select:none}
 
 /* Panel «Operar con tu broker»: el paso siguiente bajo la alerta (sin ::before/::after propios) */
@@ -175,3 +173,5 @@ footer.legal,.legal{color:var(--text-3);font-size:var(--fs-xs);font-weight:400;m
 .bk-env--real{color:var(--sig-hold);background:rgba(244,191,91,.12)}
 .bk-confirm--real .bk-warn{border-left-width:4px;font-weight:600}
 .bk-head .badge{max-width:100%;white-space:normal;text-align:left}
+.go-broker{display:flex;justify-content:flex-end;margin:0 0 var(--sp-3)}
+#mi-broker{scroll-margin-top:var(--sp-5)}

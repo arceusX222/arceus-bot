@@ -220,8 +220,13 @@ export function createBrokerApi(opts) {
       return { ok: false, status: 0, body: null, code: timeout ? "TIMEOUT" : "NETWORK" };
     } finally { clearTimeout(timer); }
   }
+  let inflight = null;
   return {
-    status: function () { return call("GET", "/api/broker/status"); },
+    // Panel and onboarding ask at the same time: overlapping calls share ONE request.
+    status: function () {
+      if (!inflight) inflight = call("GET", "/api/broker/status").finally(function () { inflight = null; });
+      return inflight;
+    },
     connect: function (env, consent) {
       const q = new URLSearchParams({ env: env === "live" ? "live" : "paper" });
       if (consent) { q.set("consentAt", consent.consentAt); q.set("termsVersion", consent.termsVersion); }

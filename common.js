@@ -4,7 +4,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { parseMarkdown, safeVideoUrl, isDailyAlert, formatSessionDate, embedFingerprint, freshness, dailyAlertView, ALERT_MISMATCH_MESSAGE } from "./util.js";
+import { parseMarkdown, safeVideoUrl, isDailyAlert, formatSessionDate, embedFingerprint, freshness, dailyAlertView, ALERT_MISMATCH_MESSAGE } from "./util.js?v=4baf47ab11";
 
 export const BANNER = "No es asesoramiento financiero. Los resultados pasados no garantizan resultados futuros.";
 
@@ -155,11 +155,20 @@ export function lessonCard(lesson, wm) {
 // i (optional index): plays the staggered entrance animation (omitted in the admin preview so it does not replay per keystroke).
 export function itemCard(d, wm, i) { return isDailyAlert(d) ? alertCard(d, wm, i) : contentCard(d, wm, i); }
 
-// Visible watermark: tilted, repeated, semi-transparent text. DOM + CSS only (spans), aria-hidden, no pointer events.
+// Visible watermark: tilted, repeated, semi-transparent text, aria-hidden, no pointer events. ONE element per card
+// with a tiled SVG background (it used to be 48 <span>s per card, hundreds of nodes repainted on every frame of
+// the ambient light behind the glass).
+export function watermarkSvg(label) {
+  const esc = String(label).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; });
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="140">' +
+    '<text x="150" y="70" text-anchor="middle" dominant-baseline="middle" transform="rotate(-25 150 70)" ' +
+    'font-family="Instrument Sans, system-ui, sans-serif" font-size="13" fill="#f3f5fb" fill-opacity=".1">' + esc + "</text></svg>";
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+}
 export function watermark(label) {
-  const grid = h("div", { class: "wm-grid" });
-  for (let i = 0; i < 48; i++) grid.appendChild(h("span", null, label));
-  return h("div", { class: "wm", "aria-hidden": "true" }, grid);
+  const el = h("div", { class: "wm", "aria-hidden": "true" });
+  el.style.backgroundImage = watermarkSvg(label);
+  return el;
 }
 
 export function contentCard(d, wm, i) {
