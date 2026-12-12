@@ -8,10 +8,10 @@ import {
 import {
   doc, getDoc, setDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js?v=7efbd68bed";
-import { brokerPanel, onboardingCard } from "./broker.js?v=7efbd68bed";
-import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js?v=7efbd68bed";
-import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js?v=7efbd68bed";
+import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js?v=87bccec27b";
+import { brokerPanel, onboardingCard } from "./broker.js?v=87bccec27b";
+import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js?v=87bccec27b";
+import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js?v=87bccec27b";
 
 // Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
 // the client only asks the store to re-check the purchase for the signed-in, verified email.

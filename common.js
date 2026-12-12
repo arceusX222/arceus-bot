@@ -4,7 +4,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { parseMarkdown, safeVideoUrl, isDailyAlert, formatSessionDate, embedFingerprint, freshness, dailyAlertView, ALERT_MISMATCH_MESSAGE } from "./util.js?v=7efbd68bed";
+import { parseMarkdown, safeVideoUrl, isDailyAlert, formatSessionDate, embedFingerprint, freshness, dailyAlertView, ALERT_MISMATCH_MESSAGE } from "./util.js?v=87bccec27b";
+import { brokerLinks } from "./broker-links.js?v=87bccec27b";
 
 export const BANNER = "No es asesoramiento financiero. Los resultados pasados no garantizan resultados futuros.";
 
@@ -130,6 +131,7 @@ export function alertCard(d, wm, i) {
     date ? h("p", { class: "alert-date z1" }, "Sesión de mercado: ", h("time", { class: "num", datetime: String(d.alertDate) }, date)) : null,
     fresh ? h("p", { class: "alert-fresh z1 alert-fresh--" + fresh.state }, h("span", { class: "dot", "aria-hidden": "true" }), fresh.text) : null,
     h("p", { class: "alert-title" }, view.title),
+    brokerLinks(view, d.symbol),
     body, videoLink(d.videoUrl), wm && wm.label ? watermark(wm.label) : null);
   // DETERRENT ONLY, NOT SECURITY: user-select:none (CSS .no-copy) and this handler make casual copy/paste harder, but
   // anyone can still screenshot or retype. The watermark + fingerprint are what identify a leak.
