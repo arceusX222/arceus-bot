@@ -8,10 +8,11 @@ import {
 import {
   doc, getDoc, setDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js?v=920552629d";
-import { brokerPanel, onboardingCard } from "./broker.js?v=920552629d";
-import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js?v=920552629d";
-import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js?v=920552629d";
+import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js?v=9c0f3e2f5d";
+import { brokerPanel, onboardingCard } from "./broker.js?v=9c0f3e2f5d";
+import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js?v=9c0f3e2f5d";
+import { CHART_ID, chartView, chartCard } from "./chart.js?v=9c0f3e2f5d";
+import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js?v=9c0f3e2f5d";
 
 // Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
 // the client only asks the store to re-check the purchase for the signed-in, verified email.
@@ -306,14 +307,17 @@ async function renderArea(fb, user) {
     const all = snap.docs.map(function (d) { return d.data(); });
     // The daily lesson is not a card of its own: it goes under the verdict plate, and only if it matches the alert.
     const lesson = all.find(function (d) { return d.id === LESSON_ID; });
-    const items = all.filter(function (d) { return d.id !== LESSON_ID; });
+    // The SPY chart goes inside the verdict plate, and only if it belongs to the same session and action as the alert.
+    const chartDoc = all.find(function (d) { return d.id === CHART_ID; });
+    const items = all.filter(function (d) { return d.id !== LESSON_ID && d.id !== CHART_ID; });
     items.sort(function (a, b) {
       return (isDailyAlert(b) - isDailyAlert(a)) || ((a.order || 0) - (b.order || 0));
     });
     if (!items.length) box.appendChild(h("p", { class: "mut" }, "Todavía no hay contenido publicado."));
     // The daily alert (order 0) is the star: shown first and big; the rest are collapsible cards below.
     items.forEach(function (d, i) {
-      box.appendChild(itemCard(d, wm, Math.min(i, 8)));
+      const cv = isDailyAlert(d) ? chartView(chartDoc, d) : null;
+      box.appendChild(itemCard(d, wm, Math.min(i, 8), cv && cv.ok ? chartCard(cv) : null));
       if (isDailyAlert(d) && lessonView(lesson, d).ok) box.appendChild(lessonCard(lesson, wm));
     });
     // The brokerage ticket is a separate tool, never attached to the verdict plate and never fed by the alert.

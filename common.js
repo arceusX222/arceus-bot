@@ -4,8 +4,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { parseMarkdown, safeVideoUrl, isDailyAlert, formatSessionDate, embedFingerprint, freshness, dailyAlertView, ALERT_MISMATCH_MESSAGE } from "./util.js?v=920552629d";
-import { brokerLinks } from "./broker-links.js?v=920552629d";
+import { parseMarkdown, safeVideoUrl, isDailyAlert, formatSessionDate, embedFingerprint, freshness, dailyAlertView, ALERT_MISMATCH_MESSAGE } from "./util.js?v=9c0f3e2f5d";
+import { brokerLinks } from "./broker-links.js?v=9c0f3e2f5d";
 
 export const BANNER = "No es asesoramiento financiero. Los resultados pasados no garantizan resultados futuros.";
 
@@ -110,7 +110,7 @@ function glyph(kind) {
   return svg;
 }
 
-export function alertCard(d, wm, i) {
+export function alertCard(d, wm, i, extra) {
   // Everything visible derives from the action field alone (see dailyAlertView); an inconsistent doc shows a warning, no signal.
   const view = dailyAlertView(d);
   const sig = view.sig || { cls: "badge--none", label: "ALERTA" };
@@ -121,7 +121,7 @@ export function alertCard(d, wm, i) {
   if (view.ok) renderMarkdown(body, d.body || "", { skipFirstHeading: true, fingerprint: wm && wm.fp });
   else body.appendChild(h("p", { class: "alert-mismatch", role: "alert" }, ALERT_MISMATCH_MESSAGE));
   const price = d.price != null && d.price !== "" ? String(d.price) : "";
-  const card = h("article", Object.assign({ class: "alert-star glass tilt no-copy " + "alert-star--" + kind, "aria-labelledby": "alert-title" }, enterAttrs(i)),
+  const card = h("article", Object.assign({ class: "alert-star glass " + (extra ? "" : "tilt ") + "no-copy alert-star--" + kind, "aria-labelledby": "alert-title" }, enterAttrs(i)),
     h("div", { class: "alert-head z2" },
       h("h2", { id: "alert-title", class: "alert-verdict badge--xl" }, glyph(kind),
         h("span", { class: "verdict-kicker" }, "Señal del modelo"), h("span", null, sig.label)),
@@ -131,6 +131,7 @@ export function alertCard(d, wm, i) {
     date ? h("p", { class: "alert-date z1" }, "Sesión de mercado: ", h("time", { class: "num", datetime: String(d.alertDate) }, date)) : null,
     fresh ? h("p", { class: "alert-fresh z1 alert-fresh--" + fresh.state }, h("span", { class: "dot", "aria-hidden": "true" }), fresh.text) : null,
     h("p", { class: "alert-title" }, view.title),
+    view.ok ? extra || null : null,
     brokerLinks(view, d.symbol),
     body, videoLink(d.videoUrl), wm && wm.label ? watermark(wm.label) : null);
   // DETERRENT ONLY, NOT SECURITY: user-select:none (CSS .no-copy) and this handler make casual copy/paste harder, but
@@ -155,7 +156,7 @@ export function lessonCard(lesson, wm) {
 // Alert card for the daily-alert doc, collapsible card for everything else.
 // wm = {label, fp} (optional): visible watermark text and invisible fingerprint hex of the signed-in member.
 // i (optional index): plays the staggered entrance animation (omitted in the admin preview so it does not replay per keystroke).
-export function itemCard(d, wm, i) { return isDailyAlert(d) ? alertCard(d, wm, i) : contentCard(d, wm, i); }
+export function itemCard(d, wm, i, extra) { return isDailyAlert(d) ? alertCard(d, wm, i, extra) : contentCard(d, wm, i); }
 
 // Visible watermark: tilted, repeated, semi-transparent text, aria-hidden, no pointer events. ONE element per card
 // with a tiled SVG background (it used to be 48 <span>s per card, hundreds of nodes repainted on every frame of
