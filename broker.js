@@ -1,10 +1,10 @@
 // Ticket de órdenes (práctica o cuenta real según /status): sección propia «Tu cuenta de bróker», SEPARADA de las alertas y lecciones.
 // El miembro elige símbolo (lista blanca del servidor), operación y cantidad; todo empieza vacío y NADA se
 // rellena con la señal del modelo. Ninguna orden sale sin el clic en «Confirmar orden». El servidor revalida todo.
-import { h, clear } from "./common.js?v=87bccec27b";
+import { h, clear } from "./common.js?v=920552629d";
 import { brokerErrorMessage, orderStatusLabel, SIDE_LABEL, formatUsd, formatQty, validateTicket, remainingToday,
   secondsLeft, parseBrokerHash, isSafeAuthUrl, orderForPreview,
-  resultMessage, buildConsent, previewSecondsLeft, SNAPTRADE_TERMS_URL, envText, PORTAL_PARAMS, brokerVisible } from "./broker-api.js?v=87bccec27b";
+  resultMessage, buildConsent, previewSecondsLeft, SNAPTRADE_TERMS_URL, envText, PORTAL_PARAMS, brokerVisible } from "./broker-api.js?v=920552629d";
 
 // «Vincular» → casilla SIN marcar con los Términos de usuario final de SnapTrade → «Aceptar y continuar».
 // Solo con la casilla marcada se pide el enlace de conexión, y el consentimiento (fecha + versión) va al backend.

@@ -8,10 +8,10 @@ import {
 import {
   doc, getDoc, setDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js?v=87bccec27b";
-import { brokerPanel, onboardingCard } from "./broker.js?v=87bccec27b";
-import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js?v=87bccec27b";
-import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js?v=87bccec27b";
+import { initFirebase, h, clear, itemCard, lessonCard, authMessage } from "./common.js?v=920552629d";
+import { brokerPanel, onboardingCard } from "./broker.js?v=920552629d";
+import { createBrokerApi, createMockApi, mockAllowed, shouldShowOnboarding, ONBOARDING_SKIP_KEY } from "./broker-api.js?v=920552629d";
+import { normalizeCode, redeemMessage, isDailyAlert, lessonView, LESSON_ID, loadOrCreateDeviceId, deviceErrorMessage, watermarkLabel, memberFingerprint, isSuspended, SUSPENDED_MESSAGE } from "./util.js?v=920552629d";
 
 // Online store (Stripe). Paying there activates members/{uid} through its server (firebase-admin);
 // the client only asks the store to re-check the purchase for the signed-in, verified email.
@@ -20,7 +20,7 @@ const STORE = "https://arceus-store.onrender.com";
 // Si la tienda responde NOT_DEPLOYED/BROKER_DISABLED el panel se oculta solo; confirmar sigue apagado en el
 // servidor (BROKER_CONFIRM_ENABLED) y el front desactiva «Confirmar» mientras confirmEnabled sea false.
 // En local, ?brokerMock=1 usa datos simulados (mockAllowed: nunca en GitHub Pages).
-const BROKER_UI = true;    // encendido: el bróker va por SnapTrade (consentimiento de sus términos); órdenes reales bloqueadas en la tienda
+const BROKER_UI = false;   // apagado: panel de bróker (cuenta sandbox) oculto para todos; el backend en Render sigue, sin UI
 // Onboarding «Vincula tu cuenta de bróker» arriba del todo al entrar. Solo se enciende cuando el OAuth funcione
 // (BROKER_UI=true y estado OK); se puede omitir con «Ahora no» y nunca bloquea la alerta ni las lecciones.
 const BROKER_ONBOARDING = false;
