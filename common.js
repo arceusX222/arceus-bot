@@ -4,8 +4,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { parseMarkdown, safeVideoUrl, isDailyAlert, formatSessionDate, embedFingerprint, freshness, dailyAlertView, ALERT_MISMATCH_MESSAGE } from "./util.js?v=9c0f3e2f5d";
-import { brokerLinks } from "./broker-links.js?v=9c0f3e2f5d";
+import { parseMarkdown, safeVideoUrl, isDailyAlert, formatSessionDate, embedFingerprint, freshness, dailyAlertView, ALERT_MISMATCH_MESSAGE } from "./util.js?v=a94a13a59a";
+import { brokerLinks } from "./broker-links.js?v=a94a13a59a";
 
 export const BANNER = "No es asesoramiento financiero. Los resultados pasados no garantizan resultados futuros.";
 
@@ -30,10 +30,13 @@ export function h(tag, attrs, ...children) {
     else if (k.slice(0, 2) === "on" && typeof attrs[k] === "function") el.addEventListener(k.slice(2), attrs[k]);
     else if (attrs[k] !== false && attrs[k] != null) el.setAttribute(k, attrs[k]);
   });
-  children.forEach(function (c) {
-    if (c == null || c === false) return;
-    el.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
-  });
+  (function add(list) {
+    list.forEach(function (c) {
+      if (c == null || c === false) return;
+      if (Array.isArray(c)) { add(c); return; }   // lists of children (e.g. rows.map(...)) are flattened
+      el.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+    });
+  })(children);
   return el;
 }
 
